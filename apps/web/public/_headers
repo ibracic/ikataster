@@ -18,7 +18,7 @@
 
 /mirror/*
   ! Cache-Control
-  Cache-Control: public, max-age=86400
+  Cache-Control: public, max-age=0, must-revalidate
   Access-Control-Allow-Origin: *
 
 /mirror/tiles/*

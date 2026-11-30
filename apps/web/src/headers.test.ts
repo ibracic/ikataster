@@ -31,5 +31,6 @@ it("CSP allows every external host the app talks to, and nothing executes from e
 it("hashed assets are immutable and the published copy is cacheable and CORS-readable", () => {
   expect(header("/assets/*", "Cache-Control")).toMatch(/immutable/);
   expect(header("/mirror/*", "Access-Control-Allow-Origin")).toBe("*");
+  expect(header("/mirror/*", "Cache-Control")).toContain("must-revalidate");
   expect(header("/mirror/tiles/*", "Content-Type")).toBe("application/x-protobuf");
 });
