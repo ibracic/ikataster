@@ -95,3 +95,16 @@ describe("cadastre copy client", () => {
     expect(spatialPlanUnit).not.toHaveBeenCalled();
   });
 });
+
+it('a delayed older snapshot cannot overwrite the newer offline building and parts', async () => {
+  const s = store();
+  await s.savePin({ ...KO, snapshot: '2026-11-28' });
+  await s.savePin({ ...KO, snapshot: '2026-11-21', buildings: [], parts: [] });
+  expect(await s.getBuildingParts(999, 682)).toHaveLength(1);
+});
+
+it('reports the saved snapshot date on an offline building miss', async () => {
+  const s = store();
+  await s.savePin({ ...KO, snapshot: '2026-11-21' });
+  await expect(withCopy(gurs(), mirror({ down: true }), s).findBuilding(999, 692)).rejects.toMatchObject({snapshot:'2026-11-21'});
+});

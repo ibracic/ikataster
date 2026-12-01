@@ -1,3 +1,4 @@
+import { SavedMiss } from "../../cadastre/SavedMiss";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Building, BuildingPart, GursClient } from "../../gurs";
 import type { MsgKey } from "../../i18n";
@@ -10,6 +11,7 @@ export function useBuildingSelection(client: GursClient) {
   const [partsError, setPartsError] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<MsgKey | null>(null);
+  const [snapshotDate, setSnapshotDate] = useState<string>();
   const seq = useRef(0);
   useEffect(() => () => { seq.current++; }, []);
 
@@ -29,7 +31,7 @@ export function useBuildingSelection(client: GursClient) {
         .catch(() => { if (id === seq.current) { setParts([]); setPartsError(true); } });
       return b;
     } catch (e) {
-      if (id === seq.current) setError(errorMessageKey(e));
+      if (id === seq.current) { setSnapshotDate(e instanceof SavedMiss ? e.snapshot : undefined); setError(e instanceof SavedMiss ? "savedMiss" : errorMessageKey(e)); }
       return null;
     } finally {
       if (id === seq.current) setLoading(false);
@@ -37,7 +39,7 @@ export function useBuildingSelection(client: GursClient) {
   }, [client]);
 
   return {
-    building, parts, partsError, loading, error,
+    building, parts, partsError, loading, error, snapshotDate,
     search: (koId: number, number: number) => load(() => client.findBuilding(koId, number), true),
     pick: (lon: number, lat: number) => load(() => client.buildingAt(lon, lat), false),
     clear: () => { seq.current++; setBuilding(null); setParts(null); setError(null); setLoading(false); },

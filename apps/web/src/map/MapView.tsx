@@ -1,6 +1,8 @@
 import { NORTH_UP_OPTIONS, keepNorthUp, northUpHash } from "./camera";
 import { SEL, CART, DRAFT, RES, EZK, RES_AREA, addResultLayers, addEzkLayers, addAreaResultLayers, addDraftLayers, addCartLayers, addSelectionLayers, bindLayerInteractions, isOwnLayer } from './appLayers';
 export { draftData, isOwnLayer } from './appLayers';
+import { subscribeSnapshot } from "../mirror/snapshot";
+import type { VectorTileSource } from "maplibre-gl";
 import { useEffect, useRef } from "react";
 import * as maplibregl from "maplibre-gl";
 import type { FeatureCollection, Geometry, GeometryCollection } from "geojson";
@@ -143,6 +145,10 @@ export function MapView({ basemap, overlays, labels = true, orthoYear = null, ca
   resClick.current = onResultClick;
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MlMap | null>(null);
+  useEffect(() => subscribeSnapshot(() => {
+    const source = map.current?.getSource(MIRROR_SOURCE) as VectorTileSource | undefined;
+    source?.setTiles(mirrorSource(window.location.origin).tiles);
+  }), []);
   const vis = useRef(layerVisibility(basemap, overlays, orthoYear, cadastre));
   vis.current = layerVisibility(basemap, overlays, orthoYear, cadastre);
   const yearRef = useRef(orthoYear);

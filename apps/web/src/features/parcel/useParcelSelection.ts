@@ -1,3 +1,4 @@
+import { SavedMiss } from "../../cadastre/SavedMiss";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { GursClient, Parcel, ParcelDetails } from "../../gurs";
 import type { MsgKey } from "../../i18n";
@@ -9,6 +10,7 @@ export function useParcelSelection(client: GursClient) {
   const [details, setDetails] = useState<ParcelDetails | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<MsgKey | null>(null);
+  const [snapshotDate, setSnapshotDate] = useState<string>();
   const seq = useRef(0);
   useEffect(() => () => { seq.current++; }, []);
 
@@ -29,7 +31,7 @@ export function useParcelSelection(client: GursClient) {
       if (id === seq.current) setDetails(d);
       return id === seq.current ? p : null;
     } catch (e) {
-      if (id === seq.current) setError(errorMessageKey(e));
+      if (id === seq.current) { setSnapshotDate(e instanceof SavedMiss ? e.snapshot : undefined); setError(e instanceof SavedMiss ? "savedMiss" : errorMessageKey(e)); }
       return null;
     } finally {
       if (id === seq.current) setLoading(false);
@@ -37,7 +39,7 @@ export function useParcelSelection(client: GursClient) {
   }, [client]);
 
   return {
-    parcel, details, loading, error,
+    parcel, details, loading, error, snapshotDate,
     search: (koId: number, number: string) => load(() => client.findParcel(koId, number), true),
     pick: (lon: number, lat: number) => load(() => client.parcelAt(lon, lat), false),
     pickAddress: async (e: number, n: number) => {

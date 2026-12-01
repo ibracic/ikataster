@@ -146,6 +146,7 @@ export interface ManagerPortfolio { manager: Manager; parts: ManagedPart[]; buil
 
 /** Everything needed to look up parcels, buildings and parts of one KO. */
 export interface KoDownload {
+  snapshot?: string;
   ko: Ko;
   parcels: Parcel[];
   buildings: Building[];

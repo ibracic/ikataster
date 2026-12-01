@@ -1,3 +1,4 @@
+import { versioned } from "../mirror/snapshot";
 import type * as maplibregl from "maplibre-gl";
 
 /**
@@ -10,7 +11,7 @@ export const MIRROR_MAX_ZOOM = 14;
 const ATTR = '© <a href="https://www.e-prostor.gov.si/" target="_blank" rel="noopener">Geodetska uprava RS</a> (kopija iKataster)';
 
 export function mirrorSource(origin: string): maplibregl.VectorSourceSpecification & { tiles: string[] } {
-  return { type: "vector", tiles: [`${origin}/mirror/tiles/{z}/{x}/{y}.pbf`], minzoom: 8, maxzoom: MIRROR_MAX_ZOOM, attribution: ATTR };
+  return { type: "vector", tiles: [versioned(`${origin}/mirror/tiles/{z}/{x}/{y}.pbf`)], minzoom: 8, maxzoom: MIRROR_MAX_ZOOM, attribution: ATTR };
 }
 
 const PARCEL = "#c92a2a", BUILDING = "#1c7ed6";

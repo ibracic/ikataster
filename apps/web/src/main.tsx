@@ -12,6 +12,15 @@ import { initErrorReporting } from "./errors/report";
 import { migrateLegacyStores } from "./local/db";
 import { gursStore } from "./local/instance";
 
+import { checkSnapshot } from "./mirror/snapshot";
+import { GursContext, useSnapshotClient } from "./gurs/instance";
+function SnapshotRouter() {
+  return <GursContext.Provider value={useSnapshotClient()}><RouterProvider router={router} /></GursContext.Provider>;
+}
+const initialSnapshot = checkSnapshot();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) void checkSnapshot(); });
+window.addEventListener('focus', checkSnapshot);
+window.addEventListener('online', checkSnapshot);
 initErrorReporting();
 
 registerServiceWorker();
@@ -19,11 +28,11 @@ registerServiceWorker();
 const theme = createTheme({ primaryColor: "teal", fontFamily: "Inter, system-ui, -apple-system, sans-serif", defaultRadius: "md" });
 
 // quota lives in IndexedDB now (migrated from localStorage once); load it before the first render
-void migrateFromParcela().then(() => migrateLegacyStores(gursStore).catch((e) => console.warn("store migration failed", e))).then(() => queueStore.hydrate()).catch(() => undefined).then(() => createRoot(document.getElementById("root")!).render(
+void migrateFromParcela().then(() => migrateLegacyStores(gursStore).catch((e) => console.warn("store migration failed", e))).then(() => queueStore.hydrate()).catch(() => undefined).then(() => initialSnapshot).then(() => createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <MantineProvider theme={theme} defaultColorScheme="auto">
       <I18nProvider>
-        <RouterProvider router={router} />
+        <SnapshotRouter />
       </I18nProvider>
     </MantineProvider>
   </StrictMode>,

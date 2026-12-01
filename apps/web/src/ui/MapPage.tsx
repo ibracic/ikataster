@@ -183,12 +183,12 @@ export function MapPage() {
         )}
         {bld.error && (
           <Alert mt={6} color="red" variant="light" withCloseButton onClose={bld.dismissError} p="xs" role="alert">
-            {t(bld.error)}
+            {t(bld.error)}{bld.error === "savedMiss" && bld.snapshotDate && ` (${bld.snapshotDate})`}
           </Alert>
         )}
         {sel.error && (
           <Alert mt={6} color="red" variant="light" withCloseButton onClose={sel.dismissError} p="xs" role="alert">
-            {t(sel.error)}
+            {t(sel.error)}{sel.error === "savedMiss" && sel.snapshotDate && ` (${sel.snapshotDate})`}
           </Alert>
         )}
       </Paper>

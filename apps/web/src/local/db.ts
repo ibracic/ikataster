@@ -10,7 +10,7 @@ import type { Building, BuildingPart, KoDownload, Ko, Parcel } from "../gurs";
  * single buildings/parts, outlines, `fetches`; v2 drops it: the copy answers those directly.)
  */
 export type BBox = [number, number, number, number];
-export interface Pin { koId: number; name: string; pinnedAt: number; parcels: number; buildings: number; parts: number; bytes: number }
+export interface Pin { snapshot?: string; koId: number; name: string; pinnedAt: number; parcels: number; buildings: number; parts: number; bytes: number }
 export interface ParcelRow { koId: number; number: string; bbox: BBox; parcel: Parcel }
 export interface BuildingRow { koId: number; number: number; eid?: string | null; bbox?: BBox; building?: Building | null }
 export interface PartRow { koId: number; building: number; number: number; eid: string; buildingEid?: string | null; use: string | null; managerId: number | null; part?: BuildingPart | null }
@@ -69,18 +69,20 @@ export function createGursStore(name: string = DATABASES.gurs.name) {
     getPin: (koId: number) => db.pins.get(koId),
     async savePin(d: KoDownload, now = Date.now()): Promise<Pin> {
       const bytes = JSON.stringify(d).length;
-      const pin: Pin = { koId: d.ko.id, name: d.ko.name, pinnedAt: now, parcels: d.parcels.length, buildings: d.buildings.length, parts: d.parts.length, bytes };
-      await db.transaction("rw", [db.pins, db.parcels, db.buildings, db.parts], async () => {
+      const pin: Pin = { snapshot: d.snapshot, koId: d.ko.id, name: d.ko.name, pinnedAt: now, parcels: d.parcels.length, buildings: d.buildings.length, parts: d.parts.length, bytes };
+      return db.transaction("rw", [db.pins, db.parcels, db.buildings, db.parts], async () => {
+        const existing = await db.pins.get(d.ko.id);
+        if (existing?.snapshot && existing.snapshot > (d.snapshot ?? "")) return existing;
         await db.parcels.where("koId").equals(d.ko.id).delete();
         await db.parcels.bulkPut(d.parcels.map((p) => ({ koId: p.koId, number: p.number, bbox: bboxOf(p.geometry), parcel: p })));
-        const old = new Map((await db.buildings.where("koId").equals(d.ko.id).toArray()).map((r) => [r.number, r]));
-        await db.buildings.bulkPut(d.buildings.map((b) => ({ ...old.get(b.number), koId: b.koId, number: b.number, eid: b.eid, bbox: bboxOf(b.geometry), building: b })));
+        await db.buildings.where("koId").equals(d.ko.id).delete();
+        await db.buildings.bulkPut(d.buildings.map((b) => ({ koId: b.koId, number: b.number, eid: b.eid, bbox: bboxOf(b.geometry), building: b })));
         const eid = new Map(d.buildings.map((b) => [b.number, b.eid]));
         await db.parts.where("koId").equals(d.ko.id).delete();
         await db.parts.bulkPut(d.parts.map((x) => partRow(d.ko.id, x.building, x.part, eid.get(x.building))));
         await db.pins.put(pin);
+        return pin;
       });
-      return pin;
     },
     /** Unpin: the KO's parcels, buildings and parts go with it. */
     async removePin(koId: number): Promise<void> {

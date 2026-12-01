@@ -1,3 +1,4 @@
+import { SavedMiss } from "./SavedMiss";
 import booleanPointInPolygon from "@turf/boolean-point-in-polygon";
 import { GursError, type AreaFeature, type AreaKind, type AreaResult, type GursClient, type LiveGurs, type Parcel, type ParcelDetails } from "../gurs";
 import { fromD96 } from "../gurs/proj";
@@ -34,7 +35,7 @@ export function withCopy(client: LiveGurs, mirror: Mirror, store: OfflineStore, 
 
   function savePinLater(koId: number, d: Parameters<OfflineStore["savePin"]>[0]) {
     const save = () => void store.getPin(koId)
-      .then((pin) => (pin && Date.now() - pin.pinnedAt < PIN_FRESH_MS ? undefined : store.savePin(d))).catch(() => undefined);
+      .then((pin) => (pin && pin.snapshot === d.snapshot && Date.now() - pin.pinnedAt < PIN_FRESH_MS ? undefined : store.savePin(d))).catch(() => undefined);
     if (pinDelay <= 0) return save();
     // After the answer has rendered and when the browser is idle: cloning a large KO into IndexedDB blocks the main thread.
     setTimeout(() => (globalThis.requestIdleCallback ? globalThis.requestIdleCallback(save, { timeout: 30_000 }) : save()), pinDelay);
@@ -52,7 +53,7 @@ export function withCopy(client: LiveGurs, mirror: Mirror, store: OfflineStore, 
   }
 
   /** First non-empty answer from the given KOs; offline → saved pins; nothing → `none`. */
-  async function lookup<T>(kos: number[] | Promise<number[]>, pick: (k: KoIndex) => T | null, pinned: () => Promise<T | null>, none: T): Promise<T> {
+  async function lookup<T>(kos: number[] | Promise<number[]>, pick: (k: KoIndex) => T | null, pinned: () => Promise<T | null>, none: T, exactKo?: number): Promise<T> {
     let reachable = false;
     for (const id of (await Promise.resolve(kos).catch(() => [] as number[])).slice(0, MAX_POINT_KOS)) {
       const idx = await ko(id);
@@ -64,7 +65,14 @@ export function withCopy(client: LiveGurs, mirror: Mirror, store: OfflineStore, 
     if (reachable) return none;
     // The copy can't be reached: answer from KOs saved on this device.
     const r = await pinned().catch(() => null);
-    if (empty(r)) return none;
+    if (empty(r)) {
+      if (exactKo !== undefined) {
+        const pin = await store.getPin(exactKo);
+        if (pin) throw new SavedMiss(pin.snapshot);
+        throw new GursError("network", "Cadastre unavailable");
+      }
+      return none;
+    }
     const k = (r as { koId?: number }).koId;
     const pin = k ? await store.getPin(k) : undefined;
     noteCached(pin?.pinnedAt ?? 0);
@@ -92,10 +100,10 @@ export function withCopy(client: LiveGurs, mirror: Mirror, store: OfflineStore, 
     buildingOutlines: async (list) => mirror.knownOutlines(list),
     searchAddresses: (q, size) => mirror.searchAddresses(q, size),
 
-    findParcel: (koId: number, n: string) => lookup([koId], (k) => k.parcel(n), () => store.findParcel(koId, n), null),
+    findParcel: (koId: number, n: string) => lookup([koId], (k) => k.parcel(n), () => store.findParcel(koId, n), null, koId),
     parcelAt: (lon: number, lat: number) => lookup(at(lon, lat), (k) => k.parcelAt(lon, lat), () => store.parcelAt(lon, lat), null),
     parcelAtD96: (e: number, n: number) => { const [lon, lat] = fromD96(e, n); return lookup(at(lon, lat), (k) => k.parcelAt(lon, lat), () => store.parcelAt(lon, lat), null); },
-    findBuilding: (koId: number, n: number) => lookup([koId], (k) => k.building(n), () => store.getBuilding(koId, n), null),
+    findBuilding: (koId: number, n: number) => lookup([koId], (k) => k.building(n), () => store.getBuilding(koId, n), null, koId),
     buildingAt: (lon: number, lat: number) => lookup(at(lon, lat), (k) => k.buildingAt(lon, lat), () => store.buildingAt(lon, lat), null),
     buildingParts: (koId: number, n: number) => lookup([koId], (k) => k.parts(n), async () => (await store.getBuildingParts(koId, n)) ?? [], []),
 

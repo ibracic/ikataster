@@ -105,7 +105,7 @@ export function decodeKo(doc: KoDoc, codes: Codes): KoDownload {
       parts.push({ building: Number(b), part });
     }
   }
-  return { ko: { id: koId, name: koName }, parcels, buildings, parts };
+  return { snapshot: doc.date, ko: { id: koId, name: koName }, parcels, buildings, parts };
 }
 
 /** The copy has no such file (as opposed to being unreachable). */
