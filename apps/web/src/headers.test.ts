@@ -30,7 +30,13 @@ it("CSP allows every external host the app talks to, and nothing executes from e
 
 it("hashed assets are immutable and the published copy is cacheable and CORS-readable", () => {
   expect(header("/assets/*", "Cache-Control")).toMatch(/immutable/);
+  // a missing asset (deploy race) must never be cached at the edge as the SPA's index.html
+  expect(header("/assets/*", "Cloudflare-CDN-Cache-Control")).toBe("no-store");
   expect(header("/mirror/*", "Access-Control-Allow-Origin")).toBe("*");
   expect(header("/mirror/*", "Cache-Control")).toContain("must-revalidate");
   expect(header("/mirror/tiles/*", "Content-Type")).toBe("application/x-protobuf");
+});
+
+it("missing hashed assets get a 404 instead of the SPA fallback", () => {
+  expect(readFileSync(new URL("../public/assets/404.html", import.meta.url), "utf8")).toMatch(/Not found/);
 });

@@ -140,3 +140,18 @@ describe("filterRecords (export scope)", () => {
     expect(resultDays(recs)).toEqual([["2026-11-21", 3], ["2026-11-18", 2]]);
   });
 });
+
+describe("property picker", () => {
+  const rec = (key: string, koName = "K") => ({ key, addedAt: 0, extract: { property: { koName } } }) as never;
+  it("lists buildings (also from part-only records) and standalone parcels, and filters by them", async () => {
+    const { propertyOptions, filterRecords } = await import("./results");
+    const rs = [rec("part:2636:2215:3", "BEŽIGRAD"), rec("part:2636:2215:4", "BEŽIGRAD"), rec("building:2636:9", "BEŽIGRAD"), rec("parcel:2636:1204/10", "BEŽIGRAD")];
+    expect(propertyOptions(rs, { building: "Stavba", parcel: "Parcela" })).toEqual([
+      { value: "building:2636:9", label: "2636 BEŽIGRAD · Stavba 9 (1)" },
+      { value: "building:2636:2215", label: "2636 BEŽIGRAD · Stavba 2215 (2)" },
+      { value: "parcel:2636:1204/10", label: "2636 BEŽIGRAD · Parcela 1204/10 (1)" },
+    ]);
+    expect(filterRecords(rs, { property: "building:2636:2215" }).map((r: { key: string }) => r.key)).toEqual(["part:2636:2215:3", "part:2636:2215:4"]);
+    expect(filterRecords(rs, { property: "parcel:2636:1204/10" })).toHaveLength(1);
+  });
+});

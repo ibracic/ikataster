@@ -8,3 +8,6 @@ if (typeof window !== "undefined") {
   window.matchMedia ||= ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as never;
 }
 globalThis.ResizeObserver ||= class { observe() {} unobserve() {} disconnect() {} } as never;
+
+// Mantine combobox scrolls the active option into view; jsdom lacks it.
+if (typeof Element !== "undefined" && !Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = () => {};

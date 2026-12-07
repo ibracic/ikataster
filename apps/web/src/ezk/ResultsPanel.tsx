@@ -6,10 +6,8 @@ import {
 import { IconDownload, IconFileSpreadsheet, IconFileTypePdf, IconSearch, IconX } from "@tabler/icons-react";
 import { useI18n, type MsgKey } from "../i18n";
 import { useResults } from "./useResults";
-import { SavedLists } from "./SavedLists";
-import { useLiveQuery } from "dexie-react-hooks";
-import { useCart } from "../cart/useCart";
-import { filterRecords, groupResults, resultDays, type RecordScope, type ResultRecord } from "./results";
+import { useGurs } from "../gurs/instance";
+import { filterRecords, groupResults, propertyOptions, resultDays, type RecordScope, type ResultRecord } from "./results";
 import { ResultCard } from "./ResultCard";
 import { RecheckButton } from "./RecheckButton";
 import { addPdfFiles, type AddFilesResult } from "./addFiles";
@@ -35,19 +33,14 @@ export function ResultsPanel({ onOpenProperty, parse, download }: Props) {
   const [busy, setBusy] = useState(false);
   const [last, setLast] = useState<AddFilesResult | null>(null);
   const [scope, setScope] = useState<RecordScope>({});
-  const kos = useMemo(() => {
-    const m = new Map<number, string>();
-    for (const r of records) { const ko = Number(r.key.split(":")[1]); if (!m.has(ko)) m.set(ko, r.extract.property.koName ?? ""); }
-    return [...m].sort((a, b) => a[0] - b[0]).map(([ko, name]) => ({ value: String(ko), label: `${ko} ${name}`.trim() }));
-  }, [records]);
+  const gurs = useGurs();
+  const options = useMemo(() => propertyOptions(records, { building: t("building"), parcel: t("parcel") }), [records, t]);
   const days = useMemo(() => resultDays(records), [records]);
-  const lists = useLiveQuery(() => store.savedLists(), [store]) ?? [];
-  const [listId, setListId] = useState<string | null>(null);
-  const active = lists.find((l) => l.id === listId) ?? null;
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const inList = active ? new Set(active.keys) : null;
-  const scoped = !!(active || scope.ko != null || scope.number?.trim() || scope.day);
-  const groups = groupResults(filterRecords(inList ? records.filter((r) => inList.has(r.key)) : records, scope), filter);
+  const picked = options.find((o) => o.value === scope.property) ?? null;
+  const pickedKind = picked?.value.split(":")[0];
+  const scoped = !!(picked || scope.day);
+  const groups = groupResults(filterRecords(records, scope), filter);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const allOpen = groups.length > 0 && groups.every((g) => expanded.has(g.record.key));
   const burdened = groups.filter((g) => g.record.extract.pending || (g.record.extract.rights ?? []).some((r) => r.category === "mortgage")).length;
@@ -61,7 +54,14 @@ export function ResultsPanel({ onOpenProperty, parse, download }: Props) {
   };
 
   const targets = selected.size ? records.filter(r => selected.has(r.key)) : groups.map(g => g.record);
-  const action = t(selected.size ? "exportChecked" : scoped || filter.trim() ? "exportShown" : "exportLibrary");
+  const action = t(selected.size ? "exportChecked" : picked && !scope.day && !filter.trim() ? (pickedKind === "building" ? "exportThisBuilding" : "exportThisParcel")
+    : scoped || filter.trim() ? "exportShown" : "exportLibrary");
+  const title = selected.size ? action : [picked?.label.replace(/ \(\d+\)$/, ""), scope.day].filter(Boolean).join(" · ") || action;
+  const linkedParcels = !selected.size && pickedKind === "building" ? async () => {
+    const [, ko, n] = picked!.value.split(":");
+    const keys = new Set((await gurs.buildingParcels(Number(ko), Number(n))).map((p) => `parcel:${p.koId}:${p.number}`));
+    return records.filter((r) => keys.has(r.key));
+  } : undefined;
   const onFiles = async (files: File[]) => {
     if (!files.length) return;
     setBusy(true);
@@ -82,29 +82,22 @@ export function ResultsPanel({ onOpenProperty, parse, download }: Props) {
         </Group>
         {records.length > 0 && (
           <Group gap="xs" wrap="wrap" align="flex-end" data-testid="results-scope">
-            <Select size="xs" w={200} label={t("listFilter")} placeholder={t("scopeAll")} clearable
-              data={lists.map((l) => ({ value: l.id, label: `${l.name} (${l.keys.length})` }))} value={active?.id ?? null} onChange={setListId} />
-            <Select size="xs" w={200} label={t("scopeKo")} placeholder={t("scopeAll")} data={kos} searchable clearable
-              value={scope.ko != null ? String(scope.ko) : null} onChange={(v) => setScope((x) => ({ ...x, ko: v ? Number(v) : null }))} />
-            <TextInput size="xs" w={170} label={t("scopeNumber")} placeholder="572 / 572/4" value={scope.number ?? ""}
-              onChange={(e) => { const v = e.currentTarget.value; setScope((x) => ({ ...x, number: v })); }} />
+            <Select size="xs" style={{ flex: 1, minWidth: 220 }} label={t("scopeProperty")} placeholder={t("scopePropertyHint")} data={options} searchable clearable
+              nothingFoundMessage={t("resultsNoMatch")} value={picked?.value ?? null}
+              onChange={(v) => { setSelected(new Set()); setScope((x) => ({ ...x, property: v })); }} />
             <Select size="xs" w={170} label={t("scopeDay")} placeholder={t("scopeAll")} clearable
               data={days.map(([d, n]) => ({ value: d, label: `${d.split("-").reverse().join(". ")} (${n})` }))}
               value={scope.day ?? null} onChange={(v) => setScope((x) => ({ ...x, day: v }))} />
-            {scoped && <Button size="xs" variant="subtle" color="gray" onClick={() => { setScope({}); setListId(null); }}>{t("scopeClear")}</Button>}
+            {scoped && <Button size="xs" variant="subtle" color="gray" onClick={() => { setScope({}); setSelected(new Set()); }}>{t("scopeClear")}</Button>}
           </Group>
         )}
         {records.length > 0 && (
           <Group gap="xs">
-            <ExportControl targets={targets} label={action} title={selected.size ? action : [active?.name,scope.ko,scope.number,scope.day].filter(Boolean).join(" · ") || action} download={download}/>
+            <ExportControl targets={targets} label={action} title={title} additional={linkedParcels} download={download}/>
             {!!selected.size && <><Button size="xs" variant="subtle" onClick={() => setSelected(new Set())}>{t("uncheckAll")}</Button>
               <Button size="xs" variant="subtle" color="red" onClick={async () => {const keys = targets.map(r => r.key); if (keys.length && window.confirm(`${t("deleteExtracts")} (${keys.length})?\n${t("deleteExtractsWarning")}`)) { await store.remove(keys); setSelected(new Set()); }}}>{t("deleteExtracts")} ({targets.length})</Button></>}
             <RecheckButton records={records} />
           </Group>
-        )}
-        {records.length > 0 && (
-          <SavedLists store={store} lists={lists} active={active} onActive={setListId} visibleKeys={groups.map((g) => g.record.key)}
-            selected={selected} onSelected={setSelected} />
         )}
         {last && (last.added > 0 || last.failed.length > 0) && (
           <Alert color={last.failed.length ? "orange" : "teal"} p="xs" withCloseButton onClose={() => setLast(null)} data-testid="results-report">

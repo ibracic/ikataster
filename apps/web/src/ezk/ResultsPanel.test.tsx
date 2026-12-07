@@ -95,25 +95,26 @@ it("uploads PDFs, reports failures, groups owners by property and filters them",
   expect(Object.keys(unzipSync(bytes))).toEqual(expect.arrayContaining(["podatki.xlsx", "lastniki.csv", "bremena.csv", "pdf/999_100-1_2026-09-28.pdf", "pdf/998_50-21_2026-09-28.pdf"]));
   expect(await screen.findByTestId("export-report")).toHaveTextContent("Izvoz pripravljen");
 
-  // scope: only building 50 (part 50/21) is exported
-  fireEvent.change(screen.getByLabelText("Št. stavbe ali parcele"), { target: { value: "50" } });
-  await waitFor(() => expect(screen.getAllByTestId("result-group")).toHaveLength(1));
-  fireEvent.click(screen.getByRole("button", { name: /Izvozi prikazane/ }));
-  fireEvent.click(screen.getByRole("button", { name: /Izvozi ZIP/ }));
-  await waitFor(() => expect(download).toHaveBeenCalledTimes(2));
-  expect(Object.keys(unzipSync(download.mock.calls[1][1])).filter((f) => f.startsWith("pdf/"))).toEqual(["pdf/998_50-21_2026-09-28.pdf"]);
-  fireEvent.click(screen.getByRole("button", { name: "Počisti filtre" }));
-  await waitFor(() => expect(screen.getAllByTestId("result-group")).toHaveLength(2));
+  // no saved-list controls any more
+  expect(screen.queryByTestId("saved-lists")).toBeNull();
+  expect(screen.queryByLabelText("Shranjeni seznam")).toBeNull();
 
-  // saved list: tick one property, create a list with it, then show only that list
-  fireEvent.click(screen.getByLabelText("Izberi 998 TESTNI KRAJ 50/21"));
-  fireEvent.click(screen.getByRole("button", { name: "Dodaj izbrane na seznam (1)" }));
-  fireEvent.click(await screen.findByRole("menuitem", { name: /Nov seznam/ }));
-  fireEvent.change(screen.getByLabelText("Ime seznama"), { target: { value: "Stavba 50" } });
-  fireEvent.click(screen.getByRole("button", { name: "Shrani" }));
-  expect(await screen.findByTestId("list-note")).toHaveTextContent("Seznam Stavba 50 ustvarjen (1)");
+  // tick 100/1, then pick building 50 from the dropdown: selection is cleared, only that building is shown + exported
+  fireEvent.click(screen.getByLabelText("Izberi 999 VZORČNA VAS 100/1"));
+  const pick = screen.getByRole("textbox", { name: "Stavba ali parcela" });
+  fireEvent.click(pick);
+  const opts = screen.getAllByRole("option", { hidden: true }).map((o) => o.textContent).filter((x) => x?.includes("·"));
+  expect(opts).toEqual(["998 TESTNI KRAJ · Stavba 50 (1)", "999 VZORČNA VAS · Parcela 100/1 (1)"]);
+  fireEvent.click(screen.getByRole("option", { name: "998 TESTNI KRAJ · Stavba 50 (1)", hidden: true }));
   await waitFor(() => expect(screen.getAllByTestId("result-group")).toHaveLength(1));
   expect(screen.getByTestId("result-group")).toHaveTextContent("50/21");
+  expect(screen.queryByRole("button", { name: /Počisti izbor/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /Izvozi to stavbo \(1\)/ }));
+  expect(await screen.findByTestId("export-preview")).toHaveTextContent("998 TESTNI KRAJ · Stavba 50");
+  fireEvent.click(screen.getByRole("button", { name: /Izvozi ZIP/ }));
+  await waitFor(() => expect(download).toHaveBeenCalledTimes(2));
+  expect(download.mock.calls[1][0]).toMatch(/^998-TESTNI-KRAJ-Stavba-50_/);
+  expect(Object.keys(unzipSync(download.mock.calls[1][1])).filter((f) => f.startsWith("pdf/"))).toEqual(["pdf/998_50-21_2026-09-28.pdf"]);
   fireEvent.click(screen.getByRole("button", { name: "Počisti filtre" }));
   await waitFor(() => expect(screen.getAllByTestId("result-group")).toHaveLength(2));
 

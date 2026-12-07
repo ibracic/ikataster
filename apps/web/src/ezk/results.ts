@@ -170,7 +170,24 @@ export function groupResults(records: ResultRecord[], filter: string): ResultGro
 }
 
 /** Export/list scope beyond the owner text filter: cadastral municipality, building or parcel number, download day. */
-export interface RecordScope { ko?: number | null; number?: string; day?: string | null }
+export interface RecordScope { ko?: number | null; number?: string; day?: string | null;
+  /** "building:<ko>:<n>" (building + all its parts) or "parcel:<ko>:<n>" — see propertyOptions. */
+  property?: string | null }
+
+/** Picker entries for downloaded extracts: one per building (from building or part records) and one per parcel. */
+export function propertyOptions(records: Pick<ResultRecord, "key" | "extract">[], words: { building: string; parcel: string }) {
+  const m = new Map<string, { ko: number; kind: string; n: string; name: string; count: number }>();
+  for (const r of records) {
+    const [kind, ko, n] = r.key.split(":");
+    const k = kind === "parcel" ? "parcel" : "building";
+    const value = `${k}:${ko}:${n}`;
+    const e = m.get(value) ?? { ko: Number(ko), kind: k, n, name: r.extract.property?.koName ?? "", count: 0 };
+    e.count++; if (!e.name) e.name = r.extract.property?.koName ?? "";
+    m.set(value, e);
+  }
+  return [...m].sort(([, a], [, b]) => a.ko - b.ko || (a.kind === b.kind ? 0 : a.kind === "building" ? -1 : 1) || a.n.localeCompare(b.n, "sl", { numeric: true }))
+    .map(([value, e]) => ({ value, label: `${`${e.ko} ${e.name}`.trim()} · ${e.kind === "building" ? words.building : words.parcel} ${e.n} (${e.count})` }));
+}
 
 /** Local (Ljubljana) calendar day of a timestamp, YYYY-MM-DD. */
 export const localDay = (ms: number) => new Date(ms).toLocaleDateString("sv-SE", { timeZone: "Europe/Ljubljana" });
@@ -181,6 +198,10 @@ export function filterRecords<T extends Pick<ResultRecord, "key" | "addedAt">>(r
     const [kind, ko, number, part] = r.key.split(":");
     if (s.ko != null && Number(ko) !== s.ko) return false;
     if (s.day && localDay(r.addedAt) !== s.day) return false;
+    if (s.property) {
+      const [pk, pko, pn] = s.property.split(":");
+      if (ko !== pko || number !== pn || (pk === "parcel") !== (kind === "parcel")) return false;
+    }
     if (num) {
       const full = kind === "part" ? `${number}/${part}` : number;
       if (full !== num && !(kind !== "parcel" && number === num)) return false;

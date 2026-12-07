@@ -10,6 +10,7 @@ export function initErrorReporting(): void {
       Sentry.init({
         dsn,
         environment: "production",
+        release: import.meta.env.VITE_RELEASE as string | undefined,
         tracesSampleRate: 0,
         sendDefaultPii: false,
         ignoreErrors: IGNORE,
