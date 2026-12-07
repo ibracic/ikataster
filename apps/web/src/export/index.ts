@@ -46,6 +46,10 @@ function propCells(r: ResultRecord): Cell[] {
 /** Values: result key -> GURS generalised value (EUR). */
 export type Values = Map<string, number>;
 
+export function extractTable(records: ResultRecord[]): Table {
+  return { headers: ["Nepremičnina"], rows: records.map(r => [r.extract.property.label || r.key]) };
+}
+
 export function ownerTable(records: ResultRecord[], pdfs?: Pdfs, values?: Values): Table {
   const paths = pdfPaths(records, pdfs);
   const headers = ["Nepremičnina", "k.o.", "Številka", "Del stavbe", "Vrsta", "Naslov nepremičnine", "Imetnik", "Tip imetnika", "Delež",
@@ -149,7 +153,7 @@ export async function buildExportZip(
   const rights = rightsTable(records, pdfs);
   const paths = pdfPaths(records, pdfs);
   const files: Record<string, Uint8Array | [Uint8Array, { level: 0 }]> = {
-    "podatki.xlsx": [await toXlsx([{ name: "Lastniki", table: owners }, { name: "Bremena", table: rights }]), { level: 0 }],
+    "podatki.xlsx": [await toXlsx([{ name: "Izpiski", table: extractTable(records) }, { name: "Lastniki", table: owners }, { name: "Bremena", table: rights }]), { level: 0 }],
     "lastniki.csv": strToU8(toCsv(owners)),
     "bremena.csv": strToU8(toCsv(rights)),
   };

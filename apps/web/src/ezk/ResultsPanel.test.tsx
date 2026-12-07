@@ -82,6 +82,9 @@ it("uploads PDFs, reports failures, groups owners by property and filters them",
   expect(mort).not.toHaveTextContent("Zemljiški dolg");
   expect(rights[0]).toHaveTextContent("999 VZORČNA VAS 101/4");
 
+  fireEvent.click(screen.getByRole("button", { name: /Izvozi celotno zbirko/ }));
+  expect(await screen.findByTestId("export-preview")).toHaveTextContent("Izpiski: 2");
+  expect(download).not.toHaveBeenCalled();
   // export ZIP: contains the uploaded PDF; the record without a stored PDF is reported
   fireEvent.click(screen.getByRole("button", { name: /Izvozi ZIP/ }));
   await waitFor(() => expect(download).toHaveBeenCalledTimes(1));
@@ -95,7 +98,8 @@ it("uploads PDFs, reports failures, groups owners by property and filters them",
   // scope: only building 50 (part 50/21) is exported
   fireEvent.change(screen.getByLabelText("Št. stavbe ali parcele"), { target: { value: "50" } });
   await waitFor(() => expect(screen.getAllByTestId("result-group")).toHaveLength(1));
-  fireEvent.click(screen.getByRole("button", { name: /Izvozi ZIP.*· 1/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Izvozi prikazane/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Izvozi ZIP/ }));
   await waitFor(() => expect(download).toHaveBeenCalledTimes(2));
   expect(Object.keys(unzipSync(download.mock.calls[1][1])).filter((f) => f.startsWith("pdf/"))).toEqual(["pdf/998_50-21_2026-09-28.pdf"]);
   fireEvent.click(screen.getByRole("button", { name: "Počisti filtre" }));
