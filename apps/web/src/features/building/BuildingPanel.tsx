@@ -1,3 +1,5 @@
+import {ExportControl} from "../../ezk/ExportControl";
+import {useGurs} from "../../gurs/instance";
 import { CachedBadge } from "../../sw/CachedBadge";
 import { PanelWideToggle } from "../../ui/PanelWide";
 import { ShareButton } from "../../ui/ShareButton";
@@ -37,6 +39,7 @@ interface Props {
 
 export function BuildingPanel({ building: b, parts, partsError, onClose, onManager, onBack }: Props) {
   const { t, lang } = useI18n();
+  const gurs=useGurs();
   const values = useKoValues(b.koId);
   const tx = useKoTx(b.koId);
   const nf = new Intl.NumberFormat(lang === "sl" ? "sl-SI" : "en-GB", { maximumFractionDigits: 1 });
@@ -115,6 +118,7 @@ export function BuildingPanel({ building: b, parts, partsError, onClose, onManag
           </Table.Tbody>
         </Table>
 
+        {resultsFor(records,"building",b.koId,b.number).length>0 && <ExportControl targets={resultsFor(records,"building",b.koId,b.number)} label={t("buildingExport")} title={`${b.koId} ${b.koName} · ${t("building")} ${b.number}`} additional={async()=>{const parcels=new Set((await gurs.buildingParcels(b.koId,b.number)).map(p=>`parcel:${p.koId}:${p.number}`));return records.filter(r=>parcels.has(r.key))}}/>}
         <PropertyResults kind="building" ko={b.koId} n={b.number} excludeParts defaultOpen />
         <Text size="xs" c="dimmed" tt="uppercase" fw={700} mt="md" mb={4}>
           {t("parts")}{parts ? ` (${parts.length})` : ""}{ezkByPart.size ? ` · ${t("ezkParts")}: ${ezkByPart.size}` : ""}

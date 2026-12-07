@@ -1,3 +1,4 @@
+import {ExportControl} from "./ExportControl";
 import { useMemo, useState } from "react";
 import {
   Modal, ActionIcon, Alert, Badge, Button, Select, FileButton, Group, Loader, Paper, ScrollArea, Stack, Table, Text, TextInput, UnstyledButton,
@@ -22,20 +23,12 @@ interface Props {
   download?: (fileName: string, bytes: Uint8Array, mime: string) => void;
 }
 
-function browserDownload(fileName: string, bytes: Uint8Array, mime: string) {
-  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime }));
-  const a = document.createElement("a");
-  a.href = url; a.download = fileName; a.rel = "noopener";
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
 const REASON: Record<string, MsgKey> = {
   notPdf: "ezkNotPdf", tooLarge: "ezkTooLarge", tooManyPages: "ezkTooManyPages", notEzk: "ezkNotEzk", unsupported: "ezkUnsupported",
 };
 
 
-export function ResultsPanel({ onOpenProperty, parse, download = browserDownload }: Props) {
+export function ResultsPanel({ onOpenProperty, parse, download }: Props) {
   const { t } = useI18n();
   const { store, records } = useResults();
   const [filter, setFilter] = useState("");
@@ -55,9 +48,6 @@ export function ResultsPanel({ onOpenProperty, parse, download = browserDownload
   const inList = active ? new Set(active.keys) : null;
   const scoped = !!(active || scope.ko != null || scope.number?.trim() || scope.day);
   const groups = groupResults(filterRecords(inList ? records.filter((r) => inList.has(r.key)) : records, scope), filter);
-  const cart = useCart();
-  const [exporting, setExporting] = useState(false);
-  const [exported, setExported] = useState<{ missing: string[] } | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const allOpen = groups.length > 0 && groups.every((g) => expanded.has(g.record.key));
   const burdened = groups.filter((g) => g.record.extract.pending || (g.record.extract.rights ?? []).some((r) => r.category === "mortgage")).length;
@@ -72,29 +62,6 @@ export function ResultsPanel({ onOpenProperty, parse, download = browserDownload
 
   const targets = selected.size ? records.filter(r => selected.has(r.key)) : groups.map(g => g.record);
   const action = t(selected.size ? "exportChecked" : scoped || filter.trim() ? "exportShown" : "exportLibrary");
-  const [preview,setPreview] = useState<{rows: ResultRecord[], title: string} | null>(null);
-  const doExport = async (kind: "zip" | "xlsx") => {
-    if (!preview?.rows.length) return;
-    setExporting(true);
-    try {
-      const ex = await import("../export");
-      const recs = preview.rows;
-      const date = new Date().toISOString().slice(0, 10);
-      const values = await (await import("../values/forRecords")).valuesForRecords(recs).catch(() => new Map<string, number>());
-      if (kind === "zip") {
-        const pdfs = await store.pdfs(recs.map((r) => r.key));
-        const geometries = new Map(cart.items.map((i) => [i.key, i.geometry]));
-        const r = await ex.buildExportZip(recs, { date, pdfs, geometries, values });
-        download(r.fileName, r.zip, "application/zip");
-        setExported({ missing: r.missingPdf });
-      } else {
-        const bytes = await ex.toXlsx([{ name: "Izpiski", table: ex.extractTable(recs) }, { name: "Lastniki", table: ex.ownerTable(recs, undefined, values) }, { name: "Bremena", table: ex.rightsTable(recs) }]);
-        download(`ikataster-izvoz-${date}.xlsx`, bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-        setExported({ missing: [] });
-      }
-    } finally { setExporting(false); setPreview(null); }
-  };
-
   const onFiles = async (files: File[]) => {
     if (!files.length) return;
     setBusy(true);
@@ -129,24 +96,15 @@ export function ResultsPanel({ onOpenProperty, parse, download = browserDownload
         )}
         {records.length > 0 && (
           <Group gap="xs">
-            <Button size="xs" leftSection={<IconDownload size={14}/>} disabled={!targets.length} onClick={() => setPreview({rows:targets,title:selected.size ? action : active?.name ?? action})}>{action} ({targets.length})</Button>
-            <Modal opened={!!preview} onClose={() => !exporting && setPreview(null)} title={t("exportPreview")} centered>
-              {preview && <Stack data-testid="export-preview"><Text fw={700}>{preview.title}</Text><Text>{t("exportCount")}: {preview.rows.length} · PDF: {preview.rows.filter(r=>r.hasPdf).length}</Text>
-              <ScrollArea.Autosize mah={240}>{preview.rows.map(r=><Text key={r.key} size="sm">{r.extract.property.label}</Text>)}</ScrollArea.Autosize>
-              <Group><Button loading={exporting} onClick={()=>void doExport("xlsx")}>{t("exportXlsx")}</Button><Button loading={exporting} variant="light" onClick={()=>void doExport("zip")}>{t("exportZip")}</Button></Group></Stack>}
-            </Modal>
+            <ExportControl targets={targets} label={action} title={selected.size ? action : [active?.name,scope.ko,scope.number,scope.day].filter(Boolean).join(" · ") || action} download={download}/>
+            {!!selected.size && <><Button size="xs" variant="subtle" onClick={() => setSelected(new Set())}>{t("uncheckAll")}</Button>
+              <Button size="xs" variant="subtle" color="red" onClick={async () => {const keys = targets.map(r => r.key); if (keys.length && window.confirm(`${t("deleteExtracts")} (${keys.length})?\n${t("deleteExtractsWarning")}`)) { await store.remove(keys); setSelected(new Set()); }}}>{t("deleteExtracts")} ({targets.length})</Button></>}
             <RecheckButton records={records} />
           </Group>
         )}
         {records.length > 0 && (
           <SavedLists store={store} lists={lists} active={active} onActive={setListId} visibleKeys={groups.map((g) => g.record.key)}
             selected={selected} onSelected={setSelected} />
-        )}
-        {exported && (
-          <Alert color={exported.missing.length ? "orange" : "teal"} p="xs" withCloseButton onClose={() => setExported(null)} data-testid="export-report">
-            <Text size="sm">{t("exportDone")}</Text>
-            {exported.missing.length > 0 && <Text size="sm">{t("exportMissingPdf")}: {exported.missing.join(", ")}</Text>}
-          </Alert>
         )}
         {last && (last.added > 0 || last.failed.length > 0) && (
           <Alert color={last.failed.length ? "orange" : "teal"} p="xs" withCloseButton onClose={() => setLast(null)} data-testid="results-report">

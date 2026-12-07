@@ -1,3 +1,5 @@
+import {ExportControl} from "../ezk/ExportControl";
+import {useResults} from "../ezk/useResults";
 import { useEffect, useState } from "react";
 import { Alert, Badge, Button, Group, Progress, Stack, Text } from "@mantine/core";
 import { IconDownload, IconPlayerPause, IconPlayerPlay, IconX } from "@tabler/icons-react";
@@ -28,6 +30,8 @@ export function QueuePanel() {
   const pendingKeys = new Set(pending.map(i => i.key));
   const current = jobs.filter(j => round ? round.includes(j.key) : pendingKeys.has(j.key));
   const done = current.filter(j => j.status === "done").length;
+  const {records}=useResults();
+  const successes=new Set(current.filter(j=>j.status==="done").map(j=>j.key));
   const failed = current.filter(j => j.status === "failed").length;
   const waiting = current.filter(j => ["queued", "deferred", "running"].includes(j.status)).length;
   const failures = jobs.filter(j => j.status === "failed");
@@ -61,6 +65,7 @@ export function QueuePanel() {
     </Group>
     {round && current.length > 0 && <>
       <Text size="xs" fw={600}>{t("queueCurrentRound")}</Text>
+      {!running && done>0 && <ExportControl label={t("roundExport")} title={t("roundExport")} targets={records.filter(r=>successes.has(r.key))}/>}
       <Progress size="sm" value={(done + failed) / current.length * 100} animated={running} aria-label={t("queueProgress")} />
       <Text size="xs" c="dimmed" data-testid="queue-summary">{fmt(t("queueSummary"), { done, total: current.length, failed, waiting })}</Text>
       <Stack gap={2} data-testid="queue-jobs">{current.map(j => <Group key={j.key} justify="space-between" data-status={j.status} wrap="nowrap" align="flex-start">

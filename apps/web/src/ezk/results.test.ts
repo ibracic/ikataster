@@ -94,12 +94,14 @@ describe("saved lists", () => {
     s.db.close();
     const s2 = createResultsStore(name);
     expect(await s2.savedLists()).toEqual([expect.objectContaining({ id, name: "Stavba 50", keys: [b, a] })]);
+    await s2.remove([b]);
+    expect((await s2.savedLists())[0].keys).toEqual([a]);
     await s2.removeFromList(id, [b]);
     await s2.renameList(id, "Novak");
     expect((await s2.savedLists())[0]).toMatchObject({ name: "Novak", keys: [a] });
     await s2.deleteList(id);
     expect(await s2.savedLists()).toEqual([]);
-    expect(await s2.list()).toHaveLength(2);
+    expect(await s2.list()).toHaveLength(1);
   });
 
   it("migrates old folders to lists without losing extracts that were only in a folder", async () => {

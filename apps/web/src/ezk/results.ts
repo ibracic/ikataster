@@ -107,7 +107,12 @@ export function createResultsStore(name: string = DATABASES.results.name) {
       const rows = await db.pdfs.bulkGet(keys);
       return new Map(rows.filter((r): r is PdfRecord => !!r).map((r) => [r.key, r.bytes]));
     },
-    remove: (keys: string[]) => db.transaction("rw", db.results, db.pdfs, async () => {
+    remove: (keys: string[]) => db.transaction("rw", db.results, db.pdfs, db.lists, async () => {
+      const removed = new Set(keys);
+      for (const list of await db.lists.toArray()) {
+        const remaining = list.keys.filter(k => !removed.has(k));
+        if (remaining.length !== list.keys.length) await db.lists.update(list.id, {keys: remaining, updatedAt: Date.now()});
+      }
       await db.results.bulkDelete(keys);
       await db.pdfs.bulkDelete(keys);
     }),

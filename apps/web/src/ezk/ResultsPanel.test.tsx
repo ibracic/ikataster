@@ -89,7 +89,7 @@ it("uploads PDFs, reports failures, groups owners by property and filters them",
   fireEvent.click(screen.getByRole("button", { name: /Izvozi ZIP/ }));
   await waitFor(() => expect(download).toHaveBeenCalledTimes(1));
   const [name, bytes, mime] = download.mock.calls[0];
-  expect(name).toMatch(/^ikataster-izvoz-\d{4}-\d{2}-\d{2}\.zip$/);
+  expect(name).toMatch(/^Izvozi-celotno-zbirko_\d{4}-\d{2}-\d{2}\.zip$/);
   expect(mime).toBe("application/zip");
   const { unzipSync } = await import("fflate");
   expect(Object.keys(unzipSync(bytes))).toEqual(expect.arrayContaining(["podatki.xlsx", "lastniki.csv", "bremena.csv", "pdf/999_100-1_2026-09-28.pdf", "pdf/998_50-21_2026-09-28.pdf"]));
