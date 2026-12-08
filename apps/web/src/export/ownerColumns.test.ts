@@ -1,4 +1,4 @@
-import { ownerTable, cadastreForRecords, exportFileName } from ".";
+import { ownerTable, propertyTable, rightsTable, cadastreForRecords, exportFileName } from ".";
 import type { ResultRecord } from "../ezk/results";
 import type { EzkExtract } from "../ezk/types";
 
@@ -17,17 +17,22 @@ const ex = {
 } as unknown as EzkExtract;
 const rec = { key: "part:999:50:2", extract: ex, addedAt: 0 } as ResultRecord;
 
-it("adds GURS use/areas, co-ownership share and easements per owner", async () => {
-  const gurs = { buildingParts: vi.fn(async () => [{ number: 2, use: "stanovanje", area: 159, usableArea: 140.2 }]), findParcel: vi.fn() };
+it("exports linked sheets: one row per property, owners and rights keyed by ID znak", async () => {
+  const gurs = { buildingParts: vi.fn(async () => [{ number: 2, eid: "999000002", use: "stanovanje", area: 159, usableArea: 140.2 }]), findParcel: vi.fn() };
   const cad = await cadastreForRecords([rec], gurs as never);
-  const t = ownerTable([rec], undefined, undefined, cad);
-  const col = (h: string) => t.headers.indexOf(h);
-  for (const h of ["Raba dela (GURS)", "Bruto površina GURS (m²)", "Neto površina GURS (m²)", "Solastniški delež", "Št. služnosti", "Služnosti"]) expect(col(h)).toBeGreaterThan(-1);
-  const [a, b] = t.rows;
-  expect([a[col("Raba dela (GURS)")], a[col("Bruto površina GURS (m²)")], a[col("Neto površina GURS (m²)")]]).toEqual(["stanovanje", 159, 140.2]);
-  expect(a[col("Solastniški delež")]).toBe("121/500; 242/1000 (999 VZORČNA VAS stavba 50 del stavbe 7)");
-  expect([a[col("Št. služnosti")], a[col("Služnosti")]]).toEqual([1, "vknjižena služnost stanovanja (Janez Novak)"]);
-  expect([b[col("Št. služnosti")], b[col("Služnosti")]]).toEqual([0, ""]);
+  const p = propertyTable([rec], undefined, new Map([[rec.key, 65200]]), cad);
+  const v = (t: { headers: string[] }, row: unknown[], h: string) => row[t.headers.indexOf(h)];
+  expect(p.rows).toHaveLength(1);
+  const r = p.rows[0];
+  expect([v(p, r, "ID znak"), v(p, r, "GURS EID"), v(p, r, "k.o."), v(p, r, "Stavba"), v(p, r, "Del stavbe"), v(p, r, "Parcela")]).toEqual(["999-50-2", "999000002", 999, "50", 2, ""]);
+  expect([v(p, r, "Raba dela (GURS)"), v(p, r, "Bruto površina GURS (m²)"), v(p, r, "Neto površina GURS (m²)"), v(p, r, "Posplošena vrednost GURS (EUR)")]).toEqual(["stanovanje", 159, 140.2, 65200]);
+  expect(v(p, r, "Solastniški delež")).toBe("121/500; 242/1000 (999 VZORČNA VAS stavba 50 del stavbe 7)");
+  expect([v(p, r, "Št. lastnikov"), v(p, r, "Št. hipotek"), v(p, r, "Št. služnosti")]).toEqual([2, 0, 1]);
+  const o = ownerTable([rec]);
+  expect(o.rows.map((x) => [x[0], x[1], x[3]])).toEqual([["999-50-2", "ALFA d.o.o.", "1/2"], ["999-50-2", "BETA d.o.o.", "1/2"]]);
+  expect([v(o, o.rows[0], "Št. služnosti"), v(o, o.rows[0], "Služnosti")]).toEqual([1, "vknjižena služnost stanovanja (Janez Novak)"]);
+  expect(v(o, o.rows[1], "Št. služnosti")).toBe(0);
+  expect(rightsTable([rec]).rows[0][0]).toBe("999-50-2");
   expect(gurs.buildingParts).toHaveBeenCalledTimes(1);
 });
 
@@ -38,13 +43,10 @@ const common = (n: number, holders: [string, string][]) => ({
     owners: holders.map(([name, share], i) => ({ positionId: i + 1, right: "101 - x", share, holder: { kind: "ownerOf", name }, restrictions: [] })) },
 }) as unknown as ResultRecord;
 
-it("puts a common part owned by other parts on one row and drops 0/0 shares", () => {
-  const t = ownerTable([common(7, [["999 VZORČNA VAS 50/1", "242/1000"], ["999 VZORČNA VAS 50/2", "758/1000"]])]);
-  expect(t.rows).toHaveLength(1);
-  const col = (h: string) => t.headers.indexOf(h);
-  expect(t.rows[0][col("Imetnik")]).toBe("50/1 (242/1000); 50/2 (758/1000)");
-  expect(t.rows[0][col("Delež")]).toBe("");
-  expect(t.rows[0][col("Solastniški delež")]).toBe("");
+it("lists owners of a common part as the owning parts' ID znak", () => {
+  const o = ownerTable([common(7, [["999 VZORČNA VAS 50/1", "242/1000"], ["999 VZORČNA VAS 50/2", "758/1000"]])]);
+  expect(o.rows.map((x) => [x[0], x[1], x[2], x[3]])).toEqual([["999-50-7", "999-50-1", "vsakokratni lastnik", "242/1000"], ["999-50-7", "999-50-2", "vsakokratni lastnik", "758/1000"]]);
+  expect(propertyTable([common(7, [])]).rows[0][propertyTable([]).headers.indexOf("Solastniški delež")]).toBe("");
 });
 
 it("names the export after the property", () => {

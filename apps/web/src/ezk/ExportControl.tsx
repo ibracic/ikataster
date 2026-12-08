@@ -38,7 +38,7 @@ export function ExportControl({targets,title,label,additional,download=browserDo
         download(`${base}.zip`, r.zip, "application/zip");
         setExported({ missing: r.missingPdf });
       } else {
-        const bytes = await ex.toXlsx([{ name: "Izpiski", table: ex.extractTable(recs) }, { name: "Lastniki", table: ex.ownerTable(recs, undefined, values, cadastre) }, { name: "Bremena", table: ex.rightsTable(recs) }]);
+        const bytes = await ex.toXlsx(ex.sheets(ex.propertyTable(recs, undefined, values, cadastre), ex.ownerTable(recs), ex.rightsTable(recs)));
         download(`${base}.xlsx`, bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         setExported({ missing: [] });
       }

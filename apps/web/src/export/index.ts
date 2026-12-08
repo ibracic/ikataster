@@ -39,24 +39,17 @@ const noCode = (s?: string) => (s ?? "").replace(/^\d+ - /, "");
 const holderText = (h: Holder) =>
   h.kind === "company" && h.companyId ? `${h.name} (${h.companyId})` : h.kind === "ownerOf" ? `vsakokratni lastnik: ${h.name}` : h.name;
 
-function propCells(r: ResultRecord): Cell[] {
-  const p = r.extract.property;
-  return [p.label, p.koId ?? "", p.number ?? "", p.part ?? "", noCode(p.typeLabel), p.address ?? ""];
-}
 
 /** Values: result key -> GURS generalised value (EUR). */
 export type Values = Map<string, number>;
 
-export function extractTable(records: ResultRecord[]): Table {
-  return { headers: ["Nepremičnina"], rows: records.map(r => [r.extract.property.label || r.key]) };
-}
 
 /** GURS cadastre facts per result key (from the local copy). */
-export interface CadastreFacts { use?: string | null; area?: number | null; usable?: number | null }
+export interface CadastreFacts { eid?: string; use?: string | null; area?: number | null; usable?: number | null }
 export type Cadastre = Map<string, CadastreFacts>;
 
 /** Looks up use + gross/net area for part records (and area for parcels); failures leave cells empty. */
-export async function cadastreForRecords(records: ResultRecord[], gurs: Pick<GursClient, "buildingParts" | "findParcel">): Promise<Cadastre> {
+export async function cadastreForRecords(records: ResultRecord[], gurs: Pick<GursClient, "buildingParts" | "findParcel"> & Partial<Pick<GursClient, "findBuilding">>): Promise<Cadastre> {
   const out: Cadastre = new Map();
   const parts = new Map<string, Promise<BuildingPart[]>>();
   for (const r of records) {
@@ -67,10 +60,13 @@ export async function cadastreForRecords(records: ResultRecord[], gurs: Pick<Gur
         const k = `${p.koId}:${p.number}`;
         if (!parts.has(k)) parts.set(k, gurs.buildingParts(p.koId, Number(p.number)).catch(() => []));
         const x = (await parts.get(k)!).find((d) => d.number === p.part);
-        if (x) out.set(r.key, { use: x.use, area: x.area, usable: x.usableArea });
+        if (x) out.set(r.key, { eid: x.eid, use: x.use, area: x.area, usable: x.usableArea });
       } else if (p.type === "parcel") {
         const x = await gurs.findParcel(p.koId, p.number);
-        if (x) out.set(r.key, { area: x.area });
+        if (x) out.set(r.key, { eid: x.eid, area: x.area });
+      } else if (p.type === "building" && gurs.findBuilding) {
+        const x = await gurs.findBuilding(p.koId, Number(p.number));
+        if (x) out.set(r.key, { eid: x.eid });
       }
     } catch { /* leave empty */ }
   }
@@ -87,49 +83,57 @@ function easements(x: ResultRecord["extract"], positionId: number) {
     .map((r) => `${verb(r.type)}${r.holders?.length ? ` (${r.holders.map((h) => h.name).join(", ")})` : ""}`);
 }
 
-export function ownerTable(records: ResultRecord[], pdfs?: Pdfs, values?: Values, cadastre?: Cadastre): Table {
+/** e-ZK "ID znak": part 657-810-1, building 657-810, parcel 657 100/1 — the link between the sheets. */
+export function idZnak(r: Pick<ResultRecord, "extract" | "key">): string {
+  const p = r.extract.property;
+  if (!p.koId || !p.number) return p.label || r.key;
+  return p.type === "parcel" ? `${p.koId} ${p.number}` : p.type === "part" ? `${p.koId}-${p.number}-${p.part}` : `${p.koId}-${p.number}`;
+}
+/** "657 MARIBOR GRAD 810/1" (owner of a common part) -> "657-810-1". */
+function ownerOfId(name: string) {
+  const m = name.match(/^(\d+) .*?(\d+)\/(\d+)$/);
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : name;
+}
+const TYPE = { parcel: "parcela", building: "stavba", part: "del stavbe", other: "" } as const;
+
+/** Sheet 1: one row per property (key ID znak). */
+export function propertyTable(records: ResultRecord[], pdfs?: Pdfs, values?: Values, cadastre?: Cadastre): Table {
   const paths = pdfPaths(records, pdfs);
-  const headers = ["Nepremičnina", "k.o.", "Številka", "Del stavbe", "Vrsta", "Naslov nepremičnine", "Imetnik", "Tip imetnika", "Delež",
-    "Rojen", "Matična št.", "Naslov imetnika", "Omejitve", "Nerešena zadeva", "Datum izpisa", "PDF", "Posplošena vrednost GURS (EUR)",
-    "Raba dela (GURS)", "Bruto površina GURS (m²)", "Neto površina GURS (m²)", "Solastniški delež", "Št. služnosti", "Služnosti"];
+  const headers = ["ID znak", "GURS EID", "Nepremičnina", "k.o.", "Ime k.o.", "Stavba", "Del stavbe", "Parcela", "Vrsta", "Naslov",
+    "Raba dela (GURS)", "Bruto površina GURS (m²)", "Neto površina GURS (m²)", "Posplošena vrednost GURS (EUR)",
+    "Solastniški delež", "Št. lastnikov", "Št. hipotek", "Št. služnosti", "Nerešena zadeva", "Datum izpisa", "PDF"];
+  const rows = records.map((r): Cell[] => {
+    const p = r.extract.property, c = cadastre?.get(r.key) ?? {}, rights = r.extract.rights ?? [];
+    const isParcel = p.type === "parcel";
+    return [idZnak(r), c.eid ?? "", p.label, p.koId ?? "", p.koName ?? "", isParcel ? "" : p.number ?? "", p.part ?? "", isParcel ? p.number ?? "" : "",
+      TYPE[p.type] || noCode(p.typeLabel), p.address ?? "", c.use ?? "", c.area ?? "", c.usable ?? "", values?.get(r.key) ?? "",
+      coOwnership(r.extract), r.extract.owners.length, rights.filter((x) => x.category === "mortgage").length,
+      rights.filter((x) => x.category === "easement").length, r.extract.pending ? "da" : "ne", r.extract.createdAt?.slice(0, 10) ?? "", paths.get(r.key) ?? ""];
+  });
+  return { headers, rows };
+}
+
+/** Sheet 2: one row per owner, linked by ID znak. Owners of common parts are other parts (their ID znak). */
+export function ownerTable(records: ResultRecord[]): Table {
+  const headers = ["ID znak", "Imetnik", "Tip imetnika", "Delež", "Rojen", "Matična št.", "Naslov imetnika", "Vrsta pravice", "Omejitve", "Št. služnosti", "Služnosti"];
   const rows: Cell[][] = [];
-  for (const r of records) {
-    const c = cadastre?.get(r.key) ?? {};
-    const share = coOwnership(r.extract);
-    const os = r.extract.owners;
-    if (os.length > 1 && os.every((o) => o.holder.kind === "ownerOf")) {
-      // common part owned by "vsakokratni lastnik" of other parts: one row, owners listed
-      const own = os.map((o) => `${o.holder.name.replace(/^.*?(\d+(?:\/\d+)?)$/, "$1")} (${o.share})`).join("; ");
-      rows.push([
-        ...propCells(r), own, HOLDER_KIND.ownerOf, "", "", "", "", os.reduce((n, o) => n + o.restrictions.length, 0), r.extract.pending ? "da" : "ne",
-        r.extract.createdAt?.slice(0, 10) ?? "", paths.get(r.key) ?? "", values?.get(r.key) ?? "",
-        c.use ?? "", c.area ?? "", c.usable ?? "", share, 0, "",
-      ]);
-      continue;
-    }
-    for (const o of r.extract.owners) {
-      const es = easements(r.extract, o.positionId);
-      const h = o.holder;
-      rows.push([
-        ...propCells(r), h.name, HOLDER_KIND[h.kind], o.share,
-        h.kind === "person" ? h.birthDate ?? "" : "", h.kind === "company" ? h.companyId ?? "" : "",
-        "address" in h ? h.address ?? "" : "", o.restrictions.length, r.extract.pending ? "da" : "ne",
-        r.extract.createdAt?.slice(0, 10) ?? "", paths.get(r.key) ?? "", values?.get(r.key) ?? "",
-        c.use ?? "", c.area ?? "", c.usable ?? "", share, es.length, es.join("; "),
-      ]);
-    }
+  for (const r of records) for (const o of r.extract.owners) {
+    const h = o.holder, es = easements(r.extract, o.positionId);
+    rows.push([idZnak(r), h.kind === "ownerOf" ? ownerOfId(h.name) : h.name, HOLDER_KIND[h.kind], o.share,
+      h.kind === "person" ? h.birthDate ?? "" : "", h.kind === "company" ? h.companyId ?? "" : "", "address" in h ? h.address ?? "" : "",
+      noCode(o.right), o.restrictions.map((x) => noCode(x.type)).join("; "), es.length, es.join("; ")]);
   }
   return { headers, rows };
 }
 
 export function rightsTable(records: ResultRecord[], pdfs?: Pdfs): Table {
   const paths = pdfPaths(records, pdfs);
-  const headers = ["Nepremičnina", "ID pravice", "Nadrejena pravica", "Vrsta", "Opis vrste", "Začetek učinkovanja", "Imetniki",
+  const headers = ["ID znak", "ID pravice", "Nadrejena pravica", "Vrsta", "Opis vrste", "Začetek učinkovanja", "Imetniki",
     "Znesek", "Valuta", "Obresti", "Zapadlost", "Tip zapadlosti", "Glavna nepremičnina", "Dodatni opis", "PDF"];
   const rows: Cell[][] = [];
   const add = (r: ResultRecord, x: Right, parent?: Right) => {
     rows.push([
-      r.extract.property.label, x.id, parent ? String(parent.id) : "", CATEGORY[x.category], x.type, x.since?.replace("T", " ") ?? "",
+      idZnak(r), x.id, parent ? String(parent.id) : "", CATEGORY[x.category], x.type, x.since?.replace("T", " ") ?? "",
       x.holders.map(holderText).join("; "), x.charge?.amount ?? "", x.charge?.currency ?? "", x.charge?.interest ?? "",
       x.charge?.maturityDate ?? "", noCode(x.charge?.maturityType), x.mainProperty ?? "", x.description ?? "", paths.get(r.key) ?? "",
     ]);
@@ -197,16 +201,18 @@ export function propertiesGeoJson(records: ResultRecord[], geometries: Map<strin
 
 export interface ExportResult { zip: Uint8Array; missingPdf: string[]; fileName: string }
 
-/** ZIP: podatki.xlsx, lastniki.csv, bremena.csv and the original PDFs under pdf/. */
+/** ZIP: podatki.xlsx (Nepremičnine, Lastniki, Bremena), nepremicnine.csv, lastniki.csv, bremena.csv and the original PDFs under pdf/. */
 export async function buildExportZip(
   records: ResultRecord[], opts: { date?: string; pdfs?: Pdfs; geometries?: Map<string, Geometry | null>; values?: Values; cadastre?: Cadastre } = {},
 ): Promise<ExportResult> {
   const pdfs = opts.pdfs ?? new Map();
-  const owners = ownerTable(records, pdfs, opts.values, opts.cadastre);
+  const props = propertyTable(records, pdfs, opts.values, opts.cadastre);
+  const owners = ownerTable(records);
   const rights = rightsTable(records, pdfs);
   const paths = pdfPaths(records, pdfs);
   const files: Record<string, Uint8Array | [Uint8Array, { level: 0 }]> = {
-    "podatki.xlsx": [await toXlsx([{ name: "Izpiski", table: extractTable(records) }, { name: "Lastniki", table: owners }, { name: "Bremena", table: rights }]), { level: 0 }],
+    "podatki.xlsx": [await toXlsx(sheets(props, owners, rights)), { level: 0 }],
+    "nepremicnine.csv": strToU8(toCsv(props)),
     "lastniki.csv": strToU8(toCsv(owners)),
     "bremena.csv": strToU8(toCsv(rights)),
   };
@@ -246,3 +252,7 @@ export function exportFileName(records: ResultRecord[], date: string) {
   else parts = [kos[0], count];
   return [...parts.filter(Boolean).map(slug), date].join("_");
 }
+
+/** The three linked workbook sheets. */
+export const sheets = (props: Table, owners: Table, rights: Table) =>
+  [{ name: "Nepremičnine", table: props }, { name: "Lastniki", table: owners }, { name: "Bremena", table: rights }];
