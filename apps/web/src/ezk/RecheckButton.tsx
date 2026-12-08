@@ -4,7 +4,7 @@ import { IconRefreshAlert } from "@tabler/icons-react";
 import type { BridgeErrorCode } from "@ikataster/bridge";
 import { useI18n } from "../i18n";
 import { useQueue } from "../queue/instance";
-import type { CartInput } from "../cart/store";
+import { itemKey, type CartInput } from "../cart/store";
 import { ezkErrorMessage, fmt } from "./QuotaBadge";
 import type { ResultRecord } from "./results";
 import { useResults } from "./useResults";
@@ -20,7 +20,7 @@ export function recheckItems(records: ResultRecord[]): CartInput[] {
   return out;
 }
 
-/** "Preveri spremembe": download all listed extracts again via the extension; the results store records the differences. */
+/** "Preveri spremembe": download the given (ticked or shown) extracts again via the extension; the results store records the differences. */
 export function RecheckButton({ records }: { records: ResultRecord[] }) {
   const { t } = useI18n();
   const { store, runner } = useQueue();
@@ -33,7 +33,7 @@ export function RecheckButton({ records }: { records: ResultRecord[] }) {
     try {
       const startedAt = Date.now();
       await store.enqueue(items, { again: true });
-      const rep = await runner.run();
+      const rep = await runner.run(items.map(itemKey));
       const fresh = (await results.list()).filter((r) => (r.changes?.checkedAt ?? 0) >= startedAt);
       const changed = fresh.filter((r) => r.changes!.items.length > 0).length;
       const failedCode = rep.done ? undefined : (await store.list()).find((j) => j.status === "failed" || j.status === "deferred")?.code;

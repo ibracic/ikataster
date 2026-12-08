@@ -52,3 +52,25 @@ it("re-downloads all listed extracts and shows what changed in the land register
   await waitFor(async () => expect((await results.list()).find((r) => r.key === "parcel:999:100/1")?.changes?.seen).toBe(true));
   expect(mem.size).toBeGreaterThan(0); // counted towards the daily eZK quota
 });
+
+it("re-checks only the ticked extracts", async () => {
+  localStorage.setItem("ikataster.lang", "sl");
+  const tag = Date.now();
+  const results = createResultsStore(`rc2-r-${tag}`), store = createQueueStore(`rc2-q-${tag}`);
+  for (const n of ["100/1", "100/2", "100/3"]) await results.put(extract(n, "ANA KOS", "2026-10-01T10:00:00"), `${n}.pdf`);
+  const asked: string[] = [];
+  const mem = new Map<string, string>();
+  const quota = createQuota({ getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v) });
+  const bridge = createBridgeClient(mockTransport({ download: async (p) => { asked.push((p as DownloadRequest).number); return { pdfBase64: btoa(JSON.stringify(p)) }; } }));
+  const parse = async (b: Uint8Array) => extract((JSON.parse(new TextDecoder().decode(b)) as DownloadRequest).number, "ANA KOS", "2026-11-13T10:00:00");
+  const runner = createRunner({ queue: store, bridge, results, quota, parse, pacingMs: 0 });
+  render(<MantineProvider><I18nProvider><ResultsContext.Provider value={results}>
+    <QueueContext.Provider value={{ store, runner, quota }}><ResultsPanel /></QueueContext.Provider>
+  </ResultsContext.Provider></I18nProvider></MantineProvider>);
+  await screen.findByRole("button", { name: /Preveri spremembe \(3\)/ });
+  const card = screen.getAllByTestId("result-group").find((c) => c.textContent?.includes("100/2"))!;
+  fireEvent.click(within(card).getByRole("checkbox"));
+  fireEvent.click(await screen.findByRole("button", { name: /Preveri spremembe \(1\)/ }));
+  await waitFor(() => expect(screen.getByTestId("recheck-report")).toHaveTextContent("Preverjenih: 1"));
+  expect(asked).toEqual(["100/2"]);
+});

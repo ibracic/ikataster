@@ -75,7 +75,7 @@ export function ResultsPanel({ onOpenProperty, download }: Props) {
             <ExportControl targets={targets} label={action} title={title} additional={linkedParcels} download={download}/>
             {!!selected.size && <><Button size="xs" variant="subtle" onClick={() => setSelected(new Set())}>{t("uncheckAll")}</Button>
               <Button size="xs" variant="subtle" color="red" onClick={async () => {const keys = targets.map(r => r.key); if (keys.length && window.confirm(`${t("deleteExtracts")} (${keys.length})?\n${t("deleteExtractsWarning")}`)) { await store.remove(keys); setSelected(new Set()); }}}>{t("deleteExtracts")} ({targets.length})</Button></>}
-            <RecheckButton records={records} />
+            <RecheckButton records={targets} />
           </Group>
         )}
         {records.length === 0 ? (
