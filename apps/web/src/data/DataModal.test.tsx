@@ -29,6 +29,10 @@ it("downloads a backup and restores it after confirmation", async () => {
   const input = document.querySelector('input[type=file]') as HTMLInputElement;
   fireEvent.change(input, { target: { files: [new File([file!.bytes as BlobPart], file!.name)] } });
   expect(await screen.findByTestId("restore-confirm")).toHaveTextContent(/Za izpis ZK: 1/i);
+  // saved lists/folders are gone from the UI: no "Mape" counter, no mention in texts
+  expect(screen.getByTestId("count-pdfs")).toBeInTheDocument();
+  expect(screen.queryByTestId("count-folders")).toBeNull();
+  expect(document.body.textContent).not.toMatch(/Mape|shranjeni seznami/);
   expect(await cart.count()).toBe(0); // nothing changes before confirmation
   fireEvent.click(screen.getByRole("button", { name: "Zamenjaj vse podatke" }));
   await waitFor(() => expect(restored).toHaveBeenCalled());

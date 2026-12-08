@@ -44,7 +44,7 @@ export function DataModal({ opened, onClose, download = browserDownload, onResto
   const [iosHelp, setIosHelp] = useState(false);
   const { store: cart, items } = useCart();
   const { store: results, records } = useResults();
-  const folders = useLiveQuery(() => results.db.folders.count(), [results]) ?? 0;
+  const pdfCount = useLiveQuery(() => results.db.pdfs.count(), [results]) ?? 0;
   const [info, setInfo] = useState<StorageInfo | null>(null);
   const [busy, setBusy] = useState<null | "backup" | "read" | "restore" | "persist" | "clear">(null);
   const [pending, setPending] = useState<BackupData | null>(null);
@@ -117,7 +117,7 @@ export function DataModal({ opened, onClose, download = browserDownload, onResto
           <SimpleGrid cols={3} spacing="xs" data-testid="data-counts">
             {stat(t("statList"), items.length, "count-cart")}
             {stat(t("statResults"), records.length, "count-results")}
-            {stat(t("folders"), folders, "count-folders")}
+            {stat("PDF", pdfCount, "count-pdfs")}
           </SimpleGrid>
           {info?.supported && (
             <Group gap={8} wrap="nowrap">
@@ -159,7 +159,7 @@ export function DataModal({ opened, onClose, download = browserDownload, onResto
               <Alert color="orange" variant="light" p="xs" data-testid="restore-confirm">
                 <Text size="sm" fw={500}>{t("restoreConfirm")}</Text>
                 <Text size="xs" c="dimmed" mt={4}>
-                  {new Date(pendingSummary.createdAt).toLocaleString(lang === "sl" ? "sl-SI" : "en-GB")} · {t("statList")}: {pendingSummary.tables["cart.items"] ?? 0} · {t("statResults")}: {pendingSummary.tables["results.results"] ?? 0} · PDF: {pendingSummary.tables["results.pdfs"] ?? 0} · {t("folders")}: {pendingSummary.tables["results.folders"] ?? 0}
+                  {new Date(pendingSummary.createdAt).toLocaleString(lang === "sl" ? "sl-SI" : "en-GB")} · {t("statList")}: {pendingSummary.tables["cart.items"] ?? 0} · {t("statResults")}: {pendingSummary.tables["results.results"] ?? 0} · PDF: {pendingSummary.tables["results.pdfs"] ?? 0}
                 </Text>
                 <Group gap="xs" mt="xs">
                   <Button size="xs" color="red" loading={busy === "restore"} onClick={() => void doRestore()}>{t("restoreReplace")}</Button>
