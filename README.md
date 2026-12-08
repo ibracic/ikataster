@@ -35,10 +35,11 @@ If iKataster is useful to you, a ⭐ on GitHub helps other people find it.
 - **Map**: street map or aerial photo (GURS orthophoto, including historical years back to 1990), with parcels and building outlines on top.
 - **Area selection and lists**: draw a polygon to collect all the parcels or buildings inside it, or import a CSV/XLSX list.
 - **Land-registry extracts** (on a computer, with the extension):
-  - download many e-ZK extracts in one go;
-  - see owners, shares, mortgages, easements and pending changes;
-  - re-check later to see what changed;
-  - pick one downloaded building (with all its parts, optionally its parcel) or parcel from a searchable list, tick individual extracts or filter by download day, and export them to Excel/CSV or to a ZIP that includes the PDFs.
+  - download many e-ZK extracts in one go, for example every part of a building with one click; if e-ZK has no extract for a whole building, add its parts or the parcel under it instead;
+  - see owners, shares, mortgages, easements and pending changes in a compact list grouped by building, or in a sortable table on a computer;
+  - re-check the shown or ticked extracts later to see what changed;
+  - pick one downloaded building (with all its parts, optionally its parcel) or parcel from a searchable list, tick individual extracts or filter by download day, and export them to Excel/CSV or to a ZIP that includes the PDFs;
+  - the Excel file has three linked sheets: *Nepremičnine* (one row per property, with GURS use, gross/net area, value and co-ownership share of common parts), *Lastniki* (owners) and *Bremena* (mortgages, easements and other rights), joined by the *ID znak* column (for example `657-810-1`).
 - **Works on a phone** and can be added to the home screen. You can share a link to any parcel or building.
 - **Backup**: save and restore all your local data as one file.
 
@@ -67,7 +68,7 @@ flowchart LR
 ### Step by step
 
 1. **Install the extension once** on a computer: in Chrome or Edge from the [Chrome Web Store](https://chromewebstore.google.com/detail/ebmmbpmcpgdjipkcjaikgpkgpcmekhmp). For Firefox the app shows manual steps (document icon at top right → *Navodila za namestitev*).
-2. **Open the land registry** ([e-Sodstvo, e-ZK](https://esodisce.si/)) in another tab and **log in with your SI-PASS** as usual. Keep that tab open.
+2. **Open the land registry** ([e-Sodstvo, e-ZK](https://esodisce.si/)) in another tab and **log in with your SI-PASS** as usual, then open *Zemljiška knjiga → ZK izpiski* ([direct link](https://esodisce.si/evlozisce/javni_izpisi/list.html)). Logging into the portal alone is not enough. Keep that tab open.
 3. **In iKataster, add properties to the download list** (tab *Za prenos* under the extracts button) (one by one, by drawing an area, or by importing a spreadsheet).
 4. **Click download.** For each property the extension asks the land-registry tab for the official extract, the same way you would by hand, and gives the PDF back to iKataster.
 5. **iKataster reads the PDFs** and shows owners, shares, mortgages and easements in clear tables that you can filter and export.
@@ -79,9 +80,9 @@ flowchart LR
 | Does iKataster see my SI-PASS password? | No. You only enter it on the official SI-PASS/e-Sodstvo pages. |
 | Where are my extracts stored? | Only in your browser, on your computer. Nothing is uploaded to an iKataster server, because there isn't one. |
 | Why do I need the extension? | For security, a website isn't allowed to read another website's tab. The extension is the permitted bridge, and it only talks to iKataster and e-ZK. |
-| What if I log out or the session expires? | Downloads pause and the app asks you to log in to e-ZK again, then continue. |
+| What if I log out or the session expires? | Downloads pause and the app asks you to log in again and open *ZK izpiski*, then continue. Failed downloads are grouped by reason and can be retried. |
 | Is there a limit? | Yes. e-Sodstvo allows about 400 extracts per user per day; the app counts them and stops before the limit. |
-| Does it work on a phone? | Searching and the map do. Bulk downloading needs the extension, so use a computer; on a phone you can upload PDFs you already have. |
+| Does it work on a phone? | Searching and the map do. Bulk downloading needs the extension, so use a computer; on a phone you can add PDFs you already have under *Podatki → Ročno dodani izpisi ZK*. |
 
 ## Privacy
 
