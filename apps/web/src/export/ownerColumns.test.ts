@@ -24,7 +24,8 @@ it("exports linked sheets: one row per property, owners and rights keyed by ID z
   const v = (t: { headers: string[] }, row: unknown[], h: string) => row[t.headers.indexOf(h)];
   expect(p.rows).toHaveLength(1);
   const r = p.rows[0];
-  expect([v(p, r, "ID znak"), v(p, r, "GURS EID"), v(p, r, "k.o."), v(p, r, "Stavba"), v(p, r, "Del stavbe"), v(p, r, "Parcela")]).toEqual(["999-50-2", "999000002", 999, "50", 2, ""]);
+  expect(p.headers).not.toContain("GURS EID");
+  expect([v(p, r, "ID znak"), v(p, r, "k.o."), v(p, r, "Stavba"), v(p, r, "Del stavbe"), v(p, r, "Parcela")]).toEqual(["999-50-2", 999, "50", 2, ""]);
   expect([v(p, r, "Raba dela (GURS)"), v(p, r, "Bruto površina GURS (m²)"), v(p, r, "Neto površina GURS (m²)"), v(p, r, "Posplošena vrednost GURS (EUR)")]).toEqual(["stanovanje", 159, 140.2, 65200]);
   expect(v(p, r, "Solastniški delež")).toBe("121/500; 242/1000 (999 VZORČNA VAS stavba 50 del stavbe 7)");
   expect([v(p, r, "Št. lastnikov"), v(p, r, "Št. hipotek"), v(p, r, "Št. služnosti")]).toEqual([2, 0, 1]);

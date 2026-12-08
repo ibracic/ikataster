@@ -99,13 +99,13 @@ const TYPE = { parcel: "parcela", building: "stavba", part: "del stavbe", other:
 /** Sheet 1: one row per property (key ID znak). */
 export function propertyTable(records: ResultRecord[], pdfs?: Pdfs, values?: Values, cadastre?: Cadastre): Table {
   const paths = pdfPaths(records, pdfs);
-  const headers = ["ID znak", "GURS EID", "Nepremičnina", "k.o.", "Ime k.o.", "Stavba", "Del stavbe", "Parcela", "Vrsta", "Naslov",
+  const headers = ["ID znak", "Nepremičnina", "k.o.", "Ime k.o.", "Stavba", "Del stavbe", "Parcela", "Vrsta", "Naslov",
     "Raba dela (GURS)", "Bruto površina GURS (m²)", "Neto površina GURS (m²)", "Posplošena vrednost GURS (EUR)",
     "Solastniški delež", "Št. lastnikov", "Št. hipotek", "Št. služnosti", "Nerešena zadeva", "Datum izpisa", "PDF"];
   const rows = records.map((r): Cell[] => {
     const p = r.extract.property, c = cadastre?.get(r.key) ?? {}, rights = r.extract.rights ?? [];
     const isParcel = p.type === "parcel";
-    return [idZnak(r), c.eid ?? "", p.label, p.koId ?? "", p.koName ?? "", isParcel ? "" : p.number ?? "", p.part ?? "", isParcel ? p.number ?? "" : "",
+    return [idZnak(r), p.label, p.koId ?? "", p.koName ?? "", isParcel ? "" : p.number ?? "", p.part ?? "", isParcel ? p.number ?? "" : "",
       TYPE[p.type] || noCode(p.typeLabel), p.address ?? "", c.use ?? "", c.area ?? "", c.usable ?? "", values?.get(r.key) ?? "",
       coOwnership(r.extract), r.extract.owners.length, rights.filter((x) => x.category === "mortgage").length,
       rights.filter((x) => x.category === "easement").length, r.extract.pending ? "da" : "ne", r.extract.createdAt?.slice(0, 10) ?? "", paths.get(r.key) ?? ""];
