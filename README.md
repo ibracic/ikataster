@@ -12,7 +12,9 @@ No account and nothing to install to get started: just open [ikataster.si](https
 |---|---|
 | ![All buildings of one building manager on the orthophoto](docs/images/manager.jpg) | ![The same building on a phone, with a bottom sheet](docs/images/mobile.jpg) |
 
-![Downloaded land-registry extracts grouped by building, with owners, shares and a mortgage (invented sample data)](docs/images/extracts.jpg)
+| Downloaded extracts, grouped by building | Table view on a computer, sortable |
+|---|---|
+| ![Downloaded land-registry extracts grouped by building, with owners, shares and a mortgage (invented sample data)](docs/images/extracts.jpg) | ![The same extracts in the sortable table view (invented sample data)](docs/images/table.jpg) |
 
 > **Slovensko:** iKataster je brezplačna spletna aplikacija za pregled parcel, stavb, delov stavb in upravnikov na zemljevidu, z javnimi podatki GURS (posplošena vrednost, prodaje in najemi iz ETN). Na voljo na [ikataster.si](https://ikataster.si). Z razširitvijo za brskalnik prek vaše prijave SI-PASS prenaša izpiske iz zemljiške knjige in iz njih izpiše lastnike, hipoteke in služnosti. Brez strežnika in brez računa: vsi podatki ostanejo v vašem brskalniku.
 
