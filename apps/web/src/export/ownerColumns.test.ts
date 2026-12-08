@@ -1,4 +1,4 @@
-import { ownerTable, cadastreForRecords } from ".";
+import { ownerTable, cadastreForRecords, exportFileName } from ".";
 import type { ResultRecord } from "../ezk/results";
 import type { EzkExtract } from "../ezk/types";
 
@@ -29,4 +29,30 @@ it("adds GURS use/areas, co-ownership share and easements per owner", async () =
   expect([a[col("Št. služnosti")], a[col("Služnosti")]]).toEqual([1, "vknjižena služnost stanovanja (Janez Novak)"]);
   expect([b[col("Št. služnosti")], b[col("Služnosti")]]).toEqual([0, ""]);
   expect(gurs.buildingParts).toHaveBeenCalledTimes(1);
+});
+
+const common = (n: number, holders: [string, string][]) => ({
+  key: `part:999:50:${n}`, addedAt: 0,
+  extract: { ...ex, property: { ...ex.property, part: n, label: `999 VZORČNA VAS 50/${n}`, address: "skupna raba, Vzorčna ulica 6 2000 Maribor - dostava" },
+    rights: [], benefits: [{ id: 1, code: 105, type: "105 - x", share: "0/0", on: "999 VZORČNA VAS stavba 50" }],
+    owners: holders.map(([name, share], i) => ({ positionId: i + 1, right: "101 - x", share, holder: { kind: "ownerOf", name }, restrictions: [] })) },
+}) as unknown as ResultRecord;
+
+it("puts a common part owned by other parts on one row and drops 0/0 shares", () => {
+  const t = ownerTable([common(7, [["999 VZORČNA VAS 50/1", "242/1000"], ["999 VZORČNA VAS 50/2", "758/1000"]])]);
+  expect(t.rows).toHaveLength(1);
+  const col = (h: string) => t.headers.indexOf(h);
+  expect(t.rows[0][col("Imetnik")]).toBe("50/1 (242/1000); 50/2 (758/1000)");
+  expect(t.rows[0][col("Delež")]).toBe("");
+  expect(t.rows[0][col("Solastniški delež")]).toBe("");
+});
+
+it("names the export after the property", () => {
+  const withAddr = { ...rec, extract: { ...ex, property: { ...ex.property, address: "št. 1, v pritličju, Kopitarjeva ulica 6 2000 Maribor - dostava" } } } as ResultRecord;
+  expect(exportFileName([withAddr, common(7, [])], "2026-12-08")).toBe("999-VZORCNA-VAS_stavba-50_Kopitarjeva-ulica-6-Maribor_2026-12-08");
+  const parcel = { key: "parcel:999:100/1", addedAt: 0, extract: { ...ex, property: { type: "parcel", koId: 999, koName: "VZORČNA VAS", number: "100/1", label: "x" } } } as unknown as ResultRecord;
+  expect(exportFileName([parcel], "2026-12-08")).toBe("999-VZORCNA-VAS_parcela-100-1_2026-12-08");
+  const other = { ...parcel, key: "parcel:998:5", extract: { ...parcel.extract, property: { ...parcel.extract.property, koId: 998, koName: "TESTNI KRAJ", number: "5" } } } as ResultRecord;
+  expect(exportFileName([parcel, withAddr], "2026-12-08")).toBe("999-VZORCNA-VAS_2-nepremicnini_2026-12-08");
+  expect(exportFileName([parcel, other, withAddr], "2026-12-08")).toBe("ikataster_3-nepremicnine_2026-12-08");
 });

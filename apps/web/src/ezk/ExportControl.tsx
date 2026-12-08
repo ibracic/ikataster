@@ -4,6 +4,8 @@ import {useI18n} from "../i18n";
 import {useCart} from "../cart/useCart";
 import {useResults} from "./useResults";
 import {useGurs} from "../gurs/instance";
+import {exportFileName} from "../export";
+const exportFileNameSync=(r:ResultRecord[])=>exportFileName(r,new Date().toISOString().slice(0,10));
 import type {ResultRecord} from "./results";
 function browserDownload(fileName: string, bytes: Uint8Array, mime: string) {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime }));
@@ -19,7 +21,7 @@ export function ExportControl({targets,title,label,additional,download=browserDo
  const [extra,setExtra]=useState(new Set<string>());
  const [exporting,setExporting]=useState(false);const [exported,setExported]=useState<{missing:string[]}|null>(null);
  const rows=preview?[...preview.rows,...preview.extra.filter(r=>extra.has(r.key))]:[];
- const base=`${(preview?.title||"ikataster").replace(/[^\p{L}\p{N}]+/gu,"-").replace(/-$/u,"").slice(0,100)}_${new Date().toISOString().slice(0,10)}`;
+ const base=rows.length?exportFileNameSync(rows):"ikataster";
   const doExport = async (kind: "zip" | "xlsx") => {
     if (!preview?.rows.length) return;
     setExporting(true);

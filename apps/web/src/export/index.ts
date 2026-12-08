@@ -80,7 +80,7 @@ export async function cadastreForRecords(records: ResultRecord[], gurs: Pick<Gur
 const verb = (type: string) => type.replace(/^\d+ - /, "");
 function coOwnership(x: ResultRecord["extract"]) {
   return (x.benefits ?? []).filter((b) => (b.code === 105 || b.code === 106) && b.share)
-    .map((b) => (b.code === 105 ? b.share! : `${b.share} (${b.on})`)).join("; ");
+    .filter((b) => !/^0\//.test(b.share!)).map((b) => (b.code === 105 ? b.share! : `${b.share} (${b.on})`)).join("; ");
 }
 function easements(x: ResultRecord["extract"], positionId: number) {
   return (x.rights ?? []).filter((r) => r.category === "easement" && (!r.positionIds?.length || r.positionIds.includes(positionId)))
@@ -96,6 +96,17 @@ export function ownerTable(records: ResultRecord[], pdfs?: Pdfs, values?: Values
   for (const r of records) {
     const c = cadastre?.get(r.key) ?? {};
     const share = coOwnership(r.extract);
+    const os = r.extract.owners;
+    if (os.length > 1 && os.every((o) => o.holder.kind === "ownerOf")) {
+      // common part owned by "vsakokratni lastnik" of other parts: one row, owners listed
+      const own = os.map((o) => `${o.holder.name.replace(/^.*?(\d+(?:\/\d+)?)$/, "$1")} (${o.share})`).join("; ");
+      rows.push([
+        ...propCells(r), own, HOLDER_KIND.ownerOf, "", "", "", "", os.reduce((n, o) => n + o.restrictions.length, 0), r.extract.pending ? "da" : "ne",
+        r.extract.createdAt?.slice(0, 10) ?? "", paths.get(r.key) ?? "", values?.get(r.key) ?? "",
+        c.use ?? "", c.area ?? "", c.usable ?? "", share, 0, "",
+      ]);
+      continue;
+    }
     for (const o of r.extract.owners) {
       const es = easements(r.extract, o.positionId);
       const h = o.holder;
@@ -214,4 +225,24 @@ export async function buildExportZip(
     missingPdf: records.filter((r) => !pdfs.has(r.key)).map((r) => r.extract.property.label),
     fileName: `ikataster-izvoz-${date}.zip`,
   };
+}
+
+const slug = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
+/** Street + town from an extract address ("št. 1, v pritličju, Kopitarjeva ulica 6 2000 Maribor - dostava"). */
+function street(a?: string) {
+  const m = a?.match(/([\p{L}][\p{L} .]*? \d+[a-zA-Z]?) \d{4} ([\p{L}][\p{L} ]*?)(?: - |$)/u);
+  return m ? `${m[1]} ${m[2]}` : "";
+}
+/** Export file name from the exported properties: KO + building/parcel (+ street) or KO + count. */
+export function exportFileName(records: ResultRecord[], date: string) {
+  const props = records.map((r) => r.extract.property);
+  const kos = [...new Set(props.map((p) => `${p.koId ?? ""} ${p.koName ?? ""}`.trim()))];
+  const targets = new Set(props.map((p) => `${p.type === "parcel" ? "parcela" : "stavba"} ${p.number}`));
+  const n = targets.size;
+  const count = `${n}-${n === 1 ? "nepremicnina" : n === 2 ? "nepremicnini" : n <= 4 ? "nepremicnine" : "nepremicnin"}`;
+  let parts: string[];
+  if (kos.length !== 1) parts = ["ikataster", count];
+  else if (n === 1) parts = [kos[0], [...targets][0], street(props.find((p) => street(p.address))?.address)];
+  else parts = [kos[0], count];
+  return [...parts.filter(Boolean).map(slug), date].join("_");
 }
