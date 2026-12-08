@@ -6,12 +6,13 @@ import { useEffect, useState } from "react";
 import { Accordion, Alert, Badge, Button, FileButton, Group, Loader, Modal, Paper, Progress, SimpleGrid, Stack, Text, ThemeIcon } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { currentPlatform, isStandalone } from "../pwa/platform";
-import { IconAlertTriangle, IconCloudOff, IconDatabaseExport, IconDownload, IconSettings, IconShieldCheck, IconTrash, IconUpload } from "@tabler/icons-react";
+import { IconAlertTriangle, IconCloudOff, IconDatabaseExport, IconDownload, IconFileTypePdf, IconSettings, IconShieldCheck, IconTrash, IconUpload } from "@tabler/icons-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useI18n } from "../i18n";
 import { useCart } from "../cart/useCart";
 import { useResults } from "../ezk/useResults";
 import { BackupError, exportBackup, readBackup, restoreBackup, summarize, type BackupData } from "./backup";
+import { PdfImport } from "../ezk/PdfImport";
 import { PinsSection } from "../offline/PinsSection";
 import { useOffline } from "../offline/instance";
 import { queueStore } from "../queue/instance";
@@ -170,6 +171,8 @@ export function DataModal({ opened, onClose, download = browserDownload, onResto
         ), <Badge size="xs" variant="light" color={lastBackup && Date.now() - lastBackup < 7 * 86_400_000 ? "teal" : "orange"} data-testid="last-backup">
           {lastBackup ? `${t("lastBackup")}: ${ago(lastBackup)}` : t("neverBackedUp")}
         </Badge>)}
+
+        {section(<IconFileTypePdf size={18} />, t("pdfImportTitle"), t("resultsHelp"), <PdfImport />)}
 
         {section(<IconCloudOff size={18} />, t("pinTitle"), t("pinHelpShort"), <PinsSection hideTitle onMessage={(color, text) => setMsg({ color, text })} />)}
 

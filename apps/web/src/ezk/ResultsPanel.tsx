@@ -10,28 +10,19 @@ import { useGurs } from "../gurs/instance";
 import { filterRecords, groupResults, propertyOptions, resultDays, type RecordScope, type ResultRecord } from "./results";
 import { ResultCard } from "./ResultCard";
 import { RecheckButton } from "./RecheckButton";
-import { addPdfFiles, type AddFilesResult } from "./addFiles";
-import type { EzkExtract } from "./types";
 
 interface Props {
   onOpenProperty?: (r: ResultRecord) => void;
-  /** Injected in tests (pdf.js does not run in jsdom). */
-  parse?: (bytes: Uint8Array) => Promise<EzkExtract>;
   /** Injected in tests; defaults to a browser download. */
   download?: (fileName: string, bytes: Uint8Array, mime: string) => void;
 }
 
-const REASON: Record<string, MsgKey> = {
-  notPdf: "ezkNotPdf", tooLarge: "ezkTooLarge", tooManyPages: "ezkTooManyPages", notEzk: "ezkNotEzk", unsupported: "ezkUnsupported",
-};
 
 
-export function ResultsPanel({ onOpenProperty, parse, download }: Props) {
+export function ResultsPanel({ onOpenProperty, download }: Props) {
   const { t } = useI18n();
   const { store, records } = useResults();
   const [filter, setFilter] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [last, setLast] = useState<AddFilesResult | null>(null);
   const [scope, setScope] = useState<RecordScope>({});
   const gurs = useGurs();
   const options = useMemo(() => propertyOptions(records, { building: t("building"), parcel: t("parcel") }), [records, t]);
@@ -62,24 +53,12 @@ export function ResultsPanel({ onOpenProperty, parse, download }: Props) {
     const keys = new Set((await gurs.buildingParcels(Number(ko), Number(n))).map((p) => `parcel:${p.koId}:${p.number}`));
     return records.filter((r) => keys.has(r.key));
   } : undefined;
-  const onFiles = async (files: File[]) => {
-    if (!files.length) return;
-    setBusy(true);
-    try { setLast(await addPdfFiles(files, store, parse)); } finally { setBusy(false); }
-  };
-
   return (
       <Stack gap="sm" data-testid="results-panel">
-        <Text size="sm" c="dimmed">{t("resultsHelp")}</Text>
-        <Group gap="sm" wrap="wrap">
-          <FileButton multiple accept="application/pdf,.pdf" onChange={(f) => void onFiles(f)}>
-            {(props) => <Button {...props} size="sm" leftSection={busy ? <Loader size={14} /> : <IconFileTypePdf size={16} />} disabled={busy}>{busy ? t("resultsReading") : t("resultsAdd")}</Button>}
-          </FileButton>
-          {records.length > 0 && (
-            <TextInput style={{ flex: 1, minWidth: 200, maxWidth: "100%" }} size="sm" leftSection={<IconSearch size={14} />} placeholder={t("resultsFilter")}
-              aria-label={t("resultsFilter")} value={filter} onChange={(e) => setFilter(e.currentTarget.value)} />
-          )}
-        </Group>
+        {records.length > 0 && (
+          <TextInput size="sm" leftSection={<IconSearch size={14} />} placeholder={t("resultsFilter")}
+            aria-label={t("resultsFilter")} value={filter} onChange={(e) => setFilter(e.currentTarget.value)} />
+        )}
         {records.length > 0 && (
           <Group gap="xs" wrap="wrap" align="flex-end" data-testid="results-scope">
             <Select size="xs" style={{ flex: 1, minWidth: 220 }} label={t("scopeProperty")} placeholder={t("scopePropertyHint")} data={options} searchable clearable
@@ -99,16 +78,8 @@ export function ResultsPanel({ onOpenProperty, parse, download }: Props) {
             <RecheckButton records={records} />
           </Group>
         )}
-        {last && (last.added > 0 || last.failed.length > 0) && (
-          <Alert color={last.failed.length ? "orange" : "teal"} p="xs" withCloseButton onClose={() => setLast(null)} data-testid="results-report">
-            <Text size="sm">{t("resultsAdded")}: {last.added}</Text>
-            {last.failed.map((f) => (
-              <Text size="sm" key={f.name}>{t("resultsFailed")}: {f.name} – {t(REASON[f.reason] ?? "ezkUnknown")}</Text>
-            ))}
-          </Alert>
-        )}
         {records.length === 0 ? (
-          <Text c="dimmed" size="sm">{t("resultsEmpty")}</Text>
+          <Text c="dimmed" size="sm">{t("resultsEmptyHint")}</Text>
         ) : groups.length === 0 ? (
           <Text c="dimmed" size="sm">{t("resultsNoMatch")}</Text>
         ) : (

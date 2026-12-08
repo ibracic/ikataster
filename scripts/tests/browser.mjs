@@ -47,12 +47,14 @@ try {
   await p.getByTestId('cart-count').filter({ hasText: '1' }).waitFor();
   console.log('PASS: address search → property → extract list survives reload');
 
+  await p.getByRole('button', { name: 'Podatki', exact: true }).click();
+  await p.locator('input[type=file][accept*="pdf"]').setInputFiles(pdf || { name: 'synthetic-extract.pdf', mimeType: 'application/pdf', buffer: syntheticPdf() });
+  await p.getByTestId('results-report').getByText(/Dodanih izpisov: 1/).waitFor({ timeout: 20000 });
+  await p.locator('.mantine-Modal-close').click();
   await p.getByRole('button', { name: /^Izpisi iz zemljiške knjige/ }).click();
   await p.getByTestId('tab-done').click();
-  await p.locator('input[type=file][accept*="pdf"]').setInputFiles(pdf || { name: 'synthetic-extract.pdf', mimeType: 'application/pdf', buffer: syntheticPdf() });
-  await p.getByTestId('results-panel').getByText(/Dodanih izpisov: 1/).waitFor({ timeout: 20000 });
   assert.equal(await p.locator('[data-testid="results-panel"] [data-testid="result-group"]').count(), 1);
-  console.log('PASS: PDF upload parsed by real pdf.js and shown in results');
+  console.log('PASS: PDF added in Podatki, parsed by real pdf.js and shown in results');
   await p.locator('.mantine-Modal-close').click();
 
   await p.getByRole('button', { name: 'Podatki', exact: true }).click();

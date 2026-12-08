@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor, within } from "@testing-library/rea
 import { MantineProvider } from "@mantine/core";
 import { I18nProvider } from "../i18n";
 import { ResultsPanel } from "./ResultsPanel";
+import { PdfImport } from "./PdfImport";
 import { ResultsContext } from "./useResults";
 import { createResultsStore } from "./results";
 import { EzkParseError, type EzkExtract } from "./types";
@@ -42,10 +43,11 @@ it("uploads PDFs, reports failures, groups owners by property and filters them",
   const download = vi.fn();
   render(
     <MantineProvider><I18nProvider><ResultsContext.Provider value={createResultsStore(`rm-${Date.now()}`)}>
-      <ResultsPanel parse={parse} onOpenProperty={onOpen} download={download} />
+      <PdfImport parse={parse} />
+      <ResultsPanel onOpenProperty={onOpen} download={download} />
     </ResultsContext.Provider></I18nProvider></MantineProvider>,
   );
-  expect(await screen.findByText(/Ni še izpisov/)).toBeInTheDocument();
+  expect(await screen.findByText(/Ni še izpisov/)).toHaveTextContent("Podatki → Ročno dodani izpisi ZK");
   const input = document.querySelector('input[type=file]') as HTMLInputElement;
   const file = (n: string, b: number) => new File([new Uint8Array([b])], n, { type: "application/pdf" });
   fireEvent.change(input, { target: { files: [file("a.pdf", 1), file("b.pdf", 2), file("old.pdf", 9)] } });
