@@ -43,7 +43,7 @@ it("re-downloads all listed extracts and shows what changed in the land register
   const same = cards.find((c) => c.textContent?.includes("100/2"))!;
   expect(within(sold).getByTestId("changes-badge")).toHaveTextContent("spremembe: 2");
   expect(within(same).getByTestId("changes-badge")).toHaveTextContent("brez sprememb");
-  fireEvent.click(within(sold).getByText("999 VZORČNA VAS 100/1"));
+  fireEvent.click(within(sold).getByRole("button", { name: "999 VZORČNA VAS 100/1" }));
   const list = await within(sold).findByTestId("changes-list", {}, { timeout: 3000 });
   expect(list).toHaveTextContent("ni več lastnik");
   expect(list).toHaveTextContent("JANEZ NOVAK");

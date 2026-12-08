@@ -7,8 +7,12 @@ import { IconDownload, IconFileSpreadsheet, IconFileTypePdf, IconSearch, IconX }
 import { useI18n, type MsgKey } from "../i18n";
 import { useResults } from "./useResults";
 import { useGurs } from "../gurs/instance";
-import { filterRecords, groupResults, propertyOptions, resultDays, type RecordScope, type ResultRecord } from "./results";
-import { ResultCard } from "./ResultCard";
+import { buildingGroups, isBurdened, shortLabel, filterRecords, groupResults, propertyOptions, resultDays, type RecordScope, type ResultRecord } from "./results";
+import { ResultRow } from "./ResultCard";
+import { ResultsTable } from "./ResultsTable";
+import { useMediaQuery } from "@mantine/hooks";
+import { SegmentedControl } from "@mantine/core";
+import { IconChevronDown as IconDown, IconChevronRight as IconRight } from "@tabler/icons-react";
 import { RecheckButton } from "./RecheckButton";
 
 interface Props {
@@ -18,6 +22,8 @@ interface Props {
 }
 
 
+
+const VIEW_KEY = "ikataster.resultsView";
 
 export function ResultsPanel({ onOpenProperty, download }: Props) {
   const { t } = useI18n();
@@ -33,6 +39,11 @@ export function ResultsPanel({ onOpenProperty, download }: Props) {
   const scoped = !!(picked || scope.day);
   const groups = groupResults(filterRecords(records, scope), filter);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [closedGroups, setClosedGroups] = useState<Set<string>>(new Set());
+  const mobile = useMediaQuery("(max-width: 640px)");
+  const [viewPref, setViewPref] = useState<string>(() => localStorage.getItem(VIEW_KEY) ?? "cards");
+  const view = mobile ? "cards" : viewPref;
+  const sections = useMemo(() => buildingGroups(groups, { building: t("building"), parcels: t("parcelsGroup") }), [groups, t]);
   const allOpen = groups.length > 0 && groups.every((g) => expanded.has(g.record.key));
   const burdened = groups.filter((g) => g.record.extract.pending || (g.record.extract.rights ?? []).some((r) => r.category === "mortgage")).length;
   const summary = `${groups.length} ${t("summaryProps")} · ${burdened} ${t("summaryMortgaged")}`;
@@ -44,6 +55,11 @@ export function ResultsPanel({ onOpenProperty, download }: Props) {
     setTimeout(() => URL.revokeObjectURL(url), 120_000);
   };
 
+  const toggle = (record: ResultRecord) => {
+    if (!expanded.has(record.key) && record.changes?.items.length && !record.changes.seen) void store.acknowledge([record.key]);
+    setExpanded((e) => { const n = new Set(e); if (n.has(record.key)) n.delete(record.key); else n.add(record.key); return n; });
+  };
+  const select = (r: ResultRecord, on: boolean) => setSelected((x) => { const n = new Set(x); if (on) n.add(r.key); else n.delete(r.key); return n; });
   const targets = selected.size ? records.filter(r => selected.has(r.key)) : groups.map(g => g.record);
   const action = t(selected.size ? "exportChecked" : picked && !scope.day && !filter.trim() ? (pickedKind === "building" ? "exportThisBuilding" : "exportThisParcel")
     : scoped || filter.trim() ? "exportShown" : "exportLibrary");
@@ -86,21 +102,35 @@ export function ResultsPanel({ onOpenProperty, download }: Props) {
           <Stack gap="xs" data-testid="results-list">
             <Group justify="space-between" gap="xs">
               <Text size="sm" c="dimmed" data-testid="results-summary">{summary}</Text>
+              {!mobile && <SegmentedControl size="xs" value={view} onChange={(v) => { setViewPref(v); localStorage.setItem(VIEW_KEY, v); }}
+                data={[{ value: "cards", label: t("viewCards") }, { value: "table", label: t("viewTable") }]} />}
               <Button size="compact-xs" variant="subtle" onClick={() => setExpanded(allOpen ? new Set() : new Set(groups.map((g) => g.record.key)))}>
                 {allOpen ? t("collapseAll") : t("expandAll")}
               </Button>
             </Group>
-            {groups.map(({ record, owners }) => (
-              <ResultCard key={record.key} record={record} owners={owners}
-                open={!!filter.trim() || expanded.has(record.key)}
-                onToggle={() => {
-                  if (!expanded.has(record.key) && record.changes?.items.length && !record.changes.seen) void store.acknowledge([record.key]);
-                  setExpanded((e) => { const n = new Set(e); if (n.has(record.key)) n.delete(record.key); else n.add(record.key); return n; });
-                }}
-                selected={selected.has(record.key)}
-                onSelect={(r, on) => setSelected((x) => { const n = new Set(x); if (on) n.add(r.key); else n.delete(r.key); return n; })}
-                onOpenProperty={onOpenProperty} onOpenPdf={(r) => void openPdf(r)} onRemove={(r) => void store.remove([r.key])} />
-            ))}
+            {view === "table" ? (
+              <ResultsTable groups={groups} expanded={filter.trim() ? new Set(groups.map((g) => g.record.key)) : expanded} onToggle={toggle}
+                selected={selected} onSelect={select} onOpenProperty={onOpenProperty} onOpenPdf={(r) => void openPdf(r)} onRemove={(r) => void store.remove([r.key])} />
+            ) : sections.map((sec) => {
+              const closed = closedGroups.has(sec.key);
+              const burd = sec.items.filter((g) => isBurdened(g.record)).length;
+              return (
+                <Stack gap={4} key={sec.key} data-testid="result-building">
+                  <UnstyledButton data-testid="building-head" aria-expanded={!closed} onClick={() => setClosedGroups((c) => { const n = new Set(c); if (n.has(sec.key)) n.delete(sec.key); else n.add(sec.key); return n; })}
+                    style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>
+                    {closed ? <IconRight size={16} /> : <IconDown size={16} />}
+                    <Text size="sm" fw={700}>{sec.title} ({sec.items.length})</Text>
+                    {burd > 0 && <Text size="xs" c="red.7">· {burd} {t("summaryMortgaged")}</Text>}
+                  </UnstyledButton>
+                  {!closed && sec.items.map(({ record, owners }) => (
+                    <ResultRow key={record.key} record={record} owners={owners} label={sec.key === "other" ? record.extract.property.label : shortLabel(record, t("building"))}
+                      open={!!filter.trim() || expanded.has(record.key)} onToggle={() => toggle(record)}
+                      selected={selected.has(record.key)} onSelect={select}
+                      onOpenProperty={onOpenProperty} onOpenPdf={(r) => void openPdf(r)} onRemove={(r) => void store.remove([r.key])} />
+                  ))}
+                </Stack>
+              );
+            })}
           </Stack>
         )}
       </Stack>

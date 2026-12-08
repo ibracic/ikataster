@@ -58,9 +58,11 @@ it("uploads PDFs, reports failures, groups owners by property and filters them",
   await waitFor(() => expect(screen.getAllByTestId("result-group")).toHaveLength(2));
   expect(screen.getAllByTestId("owner-row")).toHaveLength(3);
   const g = screen.getAllByTestId("result-group");
-  expect(g[0]).toHaveTextContent("999 VZORČNA VAS 100/1");
-  expect(g[1]).toHaveTextContent("Nerešena zadeva");
-  const rows = screen.getAllByTestId("owner-row");
+  // grouped by KO/building: 998 building 50 first, then 999 parcels
+  expect(g[1]).toHaveTextContent("999 VZORČNA VAS 100/1");
+  expect(g[0]).toHaveTextContent("Nerešena zadeva");
+  const all = screen.getAllByTestId("owner-row");
+  const rows = [all[1], all[2], all[0]];
   expect(rows[0]).toHaveTextContent("Janez Novak");
   expect(rows[0]).toHaveTextContent("1. 1. 1990");
   expect(within(rows[0]).getByText("hipoteka")).toBeInTheDocument();

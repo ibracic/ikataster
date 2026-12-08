@@ -216,3 +216,33 @@ export function resultDays(records: Pick<ResultRecord, "addedAt">[]): [string, n
   for (const r of records) { const d = localDay(r.addedAt); m.set(d, (m.get(d) ?? 0) + 1); }
   return [...m].sort((a, b) => b[0].localeCompare(a[0]));
 }
+
+const num = (a: string | number | undefined, b: string | number | undefined) => String(a ?? "").localeCompare(String(b ?? ""), "sl", { numeric: true });
+
+/** Natural property order: KO, buildings/parts before parcels, number, part. */
+export function compareProperty(a: Pick<ResultRecord, "extract">, b: Pick<ResultRecord, "extract">) {
+  const p = a.extract.property, q = b.extract.property;
+  const k = (x: typeof p) => (x.type === "parcel" ? 1 : x.type === "other" ? 2 : 0);
+  return (p.koId ?? 0) - (q.koId ?? 0) || k(p) - k(q) || num(p.number, q.number) || num(p.part ?? -1, q.part ?? -1) || num(p.label, q.label);
+}
+
+export const isBurdened = (r: Pick<ResultRecord, "extract">) => r.extract.pending || (r.extract.rights ?? []).some((x) => x.category === "mortgage");
+
+/** Result groups for the list: one per building (building + part extracts) and one per KO for parcels. */
+export function buildingGroups<G extends { record: ResultRecord }>(groups: G[], words: { building: string; parcels: string }) {
+  const m = new Map<string, { key: string; title: string; items: G[] }>();
+  for (const g of [...groups].sort((a, b) => compareProperty(a.record, b.record))) {
+    const p = g.record.extract.property;
+    const ko = `${p.koId ?? ""} ${p.koName ?? ""}`.trim();
+    const [key, what] = p.type === "parcel" ? [`parcels:${p.koId}`, words.parcels] : p.type === "other" ? ["other", ""] : [`building:${p.koId}:${p.number}`, `${words.building} ${p.number}`];
+    const e = m.get(key) ?? { key, title: [ko, what].filter(Boolean).join(" · "), items: [] };
+    e.items.push(g); m.set(key, e);
+  }
+  return [...m.values()];
+}
+
+/** Row label inside a building/parcel group (KO name is in the group header). */
+export function shortLabel(r: Pick<ResultRecord, "extract">, building: string) {
+  const p = r.extract.property;
+  return p.type === "part" ? `${p.number}/${p.part}` : p.type === "building" ? `${building} ${p.number}` : p.type === "parcel" ? p.number ?? p.label : p.label;
+}
