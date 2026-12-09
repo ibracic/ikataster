@@ -37,6 +37,7 @@ export function GursDataActions({ title, source, kos, download = browserDownload
   const [progress, setProgress] = useState(0);
   const [busy, setBusy] = useState(false);
   const [started, setStarted] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const empty = source.type === "targets" && !source.targets.length;
   useEffect(() => setStarted(false), [JSON.stringify(source)]);
 
@@ -62,7 +63,9 @@ export function GursDataActions({ title, source, kos, download = browserDownload
   };
   const watch = async () => {
     setBusy(true);
+    setFailed(null); setProgress(0);
     try { await startWatch(store, gurs, { name: title, source }, { ...opts(), snapshot: copyDate() }); setStarted(true); }
+    catch (e) { setFailed(String((e as Error)?.message ?? e)); }
     finally { setBusy(false); setProgress(0); }
   };
   const parts = rows?.filter((r) => r.kind === "part").length ?? 0;
@@ -77,9 +80,12 @@ export function GursDataActions({ title, source, kos, download = browserDownload
             <Button size="xs" variant="light" color="teal" leftSection={<IconEyeCheck size={14} />} style={{ cursor: "default" }}>{t("watchOn")}</Button>
           </Tooltip>
         ) : (
-          <Button size="xs" variant="default" leftSection={<IconEye size={14} />} disabled={empty || !date} loading={busy && !open} onClick={() => void watch()}>{t("watchStart")}</Button>
+          <Button size="xs" variant="default" leftSection={<IconEye size={14} />} disabled={empty || !date || busy} onClick={() => void watch()} data-testid="watch-button">
+            {busy && !open ? `${t("gursCollecting")} ${progress} %` : t("watchStart")}
+          </Button>
         )}
       </Group>
+      {failed && <Alert color="red" variant="light" p="xs" withCloseButton onClose={() => setFailed(null)} data-testid="watch-failed"><Text size="xs">{t("watchFailed")}: {failed}</Text></Alert>}
       {started && <Alert color="teal" variant="light" p="xs" withCloseButton onClose={() => setStarted(false)} data-testid="watch-started"><Text size="xs">{t("watchStarted")}</Text></Alert>}
       <Modal opened={open} onClose={() => !busy && setOpen(false)} title={t("gursExportTitle")} centered>
         <Stack data-testid="gurs-export-preview">
