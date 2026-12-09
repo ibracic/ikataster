@@ -71,7 +71,7 @@ function WatchCard({ w }: { w: Watch }) {
           </Text>
         </div>
         {busy ? <Badge variant="light" color="gray">{t("watchChecking")}</Badge>
-          : !w.check ? <Badge variant="light" color="gray">{t("watchNotChecked")}</Badge>
+          : !w.check ? <Text size="xs" c="dimmed" ta="right" maw={140}>{t("watchNotChecked")}</Text>
           : changes.length ? <Badge color="orange" data-testid="watch-status">{t("watchChanges")}: {changes.length}</Badge>
           : <Badge variant="light" color="teal" data-testid="watch-status">{t("watchNoChanges")}</Badge>}
       </Group>

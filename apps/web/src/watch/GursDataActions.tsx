@@ -74,7 +74,7 @@ export function GursDataActions({ title, source, kos, download = browserDownload
         <Button size="xs" variant="default" leftSection={<IconTableExport size={14} />} disabled={empty} onClick={() => setOpen(true)}>{t("gursExport")}</Button>
         {watched ? (
           <Tooltip label={t("watchOnHint")} withArrow multiline w={220}>
-            <Button size="xs" variant="light" color="teal" leftSection={<IconEyeCheck size={14} />} data-disabled onClick={(e) => e.preventDefault()}>{t("watchOn")}</Button>
+            <Button size="xs" variant="light" color="teal" leftSection={<IconEyeCheck size={14} />} style={{ cursor: "default" }}>{t("watchOn")}</Button>
           </Tooltip>
         ) : (
           <Button size="xs" variant="default" leftSection={<IconEye size={14} />} disabled={empty || !date} loading={busy && !open} onClick={() => void watch()}>{t("watchStart")}</Button>
