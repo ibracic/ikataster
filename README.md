@@ -33,13 +33,13 @@ If iKataster is useful to you, a ⭐ on GitHub helps other people find it.
 
 - **Search** by address, parcel (cadastral municipality + number), building, or building manager (by name, initials, office address or town). If you search in the wrong tab, iKataster tells you where it found the match.
 - **Parcel details**: area, municipality, land use, intended use, spatial planning unit (EUP, with a link to the municipal plan), soil quality (*boniteta*), buildings on the parcel and GURS value.
-- **Building details**: attributes, connections, and every building part with its use, area, floor, entrance, value and building manager.
+- **Building details**: attributes, connections, the parcels the building stands on, and every building part with its use, area, floor, entrance, value and building manager.
 - **Prices**: GURS mass-appraisal value (*posplošena vrednost*), recorded sales and rentals (ETN), and an estimate based on comparable sales in the same area.
 - **Building managers**: see every building a manager looks after on the map.
 - **Map**: street map or aerial photo (GURS orthophoto, including historical years back to 1990), with parcels and building outlines on top.
 - **Area selection and lists**: draw a polygon to collect all the parcels or buildings inside it, or import a CSV/XLSX list.
 - **Land-registry extracts** (on a computer, with the extension):
-  - download many e-ZK extracts in one go, for example every part of a building with one click; if e-ZK has no extract for a whole building, add its parts or the parcel under it instead;
+  - download many e-ZK extracts in one go, for example every part of a building with one click; if e-ZK has no extract for a whole building, add its parts or the parcel under it instead (the building panel lists *Parcele pod stavbo*, so you can open the parcel even when the building covers it on the map);
   - see owners, shares, mortgages, easements and pending changes in a compact list grouped by building, or in a sortable table on a computer;
   - re-check the shown or ticked extracts later to see what changed;
   - pick one downloaded building (with all its parts, optionally its parcel) or parcel from a searchable list, tick individual extracts or filter by download day, and export them to Excel/CSV or to a ZIP that includes the PDFs;
