@@ -57,3 +57,16 @@ describe("changes between two GURS states", () => {
     expect(diffRows([row("657-810-1", { value: null })], [row("657-810-1")])).toEqual([]);
   });
 });
+
+it("doesn't save the KO files it reads as offline pins (bulk exports would fill browser storage)", async () => {
+  const { client, store } = testCadastre();
+  await collectRows(client, [{ kind: "building", koId: 657, number: 1639 }, { kind: "building", koId: 683, number: 784 }]);
+  await new Promise((r) => setTimeout(r, 20));
+  expect(await store.getPin(657)).toBeFalsy();
+  expect(await store.getPin(683)).toBeFalsy();
+  // a normal lookup still pins its KO
+  const other = testCadastre();
+  await other.client.findBuilding(657, 1639);
+  await new Promise((r) => setTimeout(r, 20));
+  expect(await other.store.getPin(657)).toBeTruthy();
+});

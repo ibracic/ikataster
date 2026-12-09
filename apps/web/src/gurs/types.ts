@@ -173,4 +173,6 @@ export interface GursClient {
   searchManagers(query: string): Promise<ManagerSearch>;
   managerPortfolio(id: number, o?: { koId?: number; signal?: AbortSignal; onProgress?: (n: number) => void }): Promise<ManagerPortfolio | null>;
   buildingOutlines(list: { koId: number; number: number }[]): Promise<Map<string, Geometry>>;
+  /** Run many lookups (exports, watches) without saving every KO read as an offline pin. */
+  bulk?<T>(fn: () => Promise<T>): Promise<T>;
 }

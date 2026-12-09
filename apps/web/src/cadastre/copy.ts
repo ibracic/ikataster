@@ -32,6 +32,7 @@ const empty = (r: unknown) => r == null || (Array.isArray(r) && r.length === 0);
 export function withCopy(client: LiveGurs, mirror: Mirror, store: OfflineStore, o: { pinDelayMs?: number } = {}): GursClient {
   const pinDelay = o.pinDelayMs ?? 8000;
   const memory = new Map<number, Promise<KoIndex | null>>();
+  let bulkRuns = 0;
 
   function savePinLater(koId: number, d: Parameters<OfflineStore["savePin"]>[0]) {
     const save = () => void store.getPin(koId)
@@ -45,7 +46,7 @@ export function withCopy(client: LiveGurs, mirror: Mirror, store: OfflineStore, 
   function ko(koId: number): Promise<KoIndex | null> {
     let p = memory.get(koId);
     if (p) { memory.delete(koId); memory.set(koId, p); return p; }
-    p = mirror.downloadKo(koId).then((d) => { savePinLater(koId, d); return indexKo(d); })
+    p = mirror.downloadKo(koId).then((d) => { if (!bulkRuns) savePinLater(koId, d); return indexKo(d); })
       .catch(() => { memory.delete(koId); return null; });
     memory.set(koId, p);
     while (memory.size > MEM_KOS) memory.delete(memory.keys().next().value!);
@@ -94,6 +95,7 @@ export function withCopy(client: LiveGurs, mirror: Mirror, store: OfflineStore, 
       }
     },
     downloadKo: (koId) => mirror.downloadKo(koId),
+    async bulk(fn) { bulkRuns++; try { return await fn(); } finally { bulkRuns--; } },
     searchManagers: (q) => mirror.searchManagers(q),
     managerPortfolio: (id, opt = {}) => mirror.managerPortfolio(id, opt.koId),
     // Outlines of buildings in loaded manager files; a building without one has no outline in GURS either.

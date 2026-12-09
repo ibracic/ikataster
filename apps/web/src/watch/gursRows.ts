@@ -26,7 +26,11 @@ export interface CollectOptions {
 }
 
 /** GURS data for the targets, answered from the app's copy. Targets the copy doesn't know are skipped. */
-export async function collectRows(gurs: Pick<GursClient, "buildingParts" | "findParcel">, targets: Target[], o: CollectOptions = {}): Promise<GursRow[]> {
+export async function collectRows(gurs: Pick<GursClient, "buildingParts" | "findParcel" | "bulk">, targets: Target[], o: CollectOptions = {}): Promise<GursRow[]> {
+  return gurs.bulk ? gurs.bulk(() => collect(gurs, targets, o)) : collect(gurs, targets, o);
+}
+
+async function collect(gurs: Pick<GursClient, "buildingParts" | "findParcel">, targets: Target[], o: CollectOptions): Promise<GursRow[]> {
   const rows: GursRow[] = [];
   const vals = new Map<number, Promise<KoValues | null>>();
   const valuesOf = (ko: number) => {
