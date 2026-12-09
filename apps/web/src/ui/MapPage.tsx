@@ -219,6 +219,7 @@ export function MapPage() {
             ? <BuildingPanel
                 building={bld.building} parts={bld.parts} partsError={bld.partsError}
                 onClose={manager ? backToManager : close} onBack={manager ? backToManager : undefined}
+                onParcel={(ko, n) => void openProperty("parcel", ko, n)}
                 onManager={(id) => (manager?.id === id ? backToManager() : openManager(id, bld.building!.koId))}
               />
             : !manager && sel.parcel && <ParcelPanel parcel={sel.parcel} details={sel.details} onClose={close} onBuilding={(n) => void showBuilding(sel.parcel!.koId, n)} />}

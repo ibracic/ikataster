@@ -32,6 +32,18 @@ describe("building flow", () => {
     expect(screen.queryByTestId("parcel-panel")).not.toBeInTheDocument();
   });
 
+  it("lists the parcels under a building, adds one for an LR extract and opens it", async () => {
+    renderAt("/?ko=657&st=130");
+    const panel = await screen.findByTestId("building-panel");
+    const list = await within(panel).findByTestId("building-parcels");
+    expect(within(panel).getByText(/Parcele pod stavbo \(2\)/)).toBeInTheDocument();
+    const row = within(list).getByText("1234").closest("[data-testid=building-parcel]") as HTMLElement;
+    fireEvent.click(within(row).getByRole("button", { name: /Dodaj parcelo 1234 za izpis ZK/ }));
+    await cartCount("1", 5000);
+    fireEvent.click(within(list).getByRole("button", { name: "Odpri parcelo 1233/2" }));
+    expect(within(await screen.findByTestId("parcel-panel")).getByRole("heading", { name: "1233/2" })).toBeInTheDocument();
+  });
+
   it("reports a missing building", async () => {
     renderAt("/?ko=657&st=99999999");
     expect(await screen.findByRole("alert")).toHaveTextContent("Stavbe ni v katastru");

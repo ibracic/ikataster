@@ -21,6 +21,7 @@ import { PartRow } from "./PartRow";
 import { useResults } from "../../ezk/useResults";
 import { resultsFor } from "../../ezk/points";
 import { PartDetails } from "./PartDetails";
+import { BuildingParcels } from "./BuildingParcels";
 import { Fragment } from "react";
 import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
 import { SheetHandle, SheetSummary, useSheet } from "../../ui/Sheet";
@@ -35,9 +36,11 @@ interface Props {
   onManager?: (id: number) => void;
   /** Return to the list this building was opened from (manager view). */
   onBack?: () => void;
+  /** Open a parcel the building stands on. */
+  onParcel?: (ko: number, n: string) => void;
 }
 
-export function BuildingPanel({ building: b, parts, partsError, onClose, onManager, onBack }: Props) {
+export function BuildingPanel({ building: b, parts, partsError, onClose, onManager, onBack, onParcel }: Props) {
   const { t, lang } = useI18n();
   const gurs=useGurs();
   const values = useKoValues(b.koId);
@@ -145,6 +148,7 @@ export function BuildingPanel({ building: b, parts, partsError, onClose, onManag
           </div>
         )}
         {parts && parts.length > 0 && <ValueSource state={values} />}
+        <BuildingParcels koId={b.koId} number={b.number} onOpen={onParcel} />
         <Text size="xs" c="dimmed" tt="uppercase" fw={700} mt="md" mb={4}>{t("txTitle")}</Text>
         <TxList state={tx} items={buildingTx(tx.status === "ready" ? tx.tx : null, b.number)} />
       </ScrollArea.Autosize>
