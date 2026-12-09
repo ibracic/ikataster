@@ -21,7 +21,7 @@ import { PartRow } from "./PartRow";
 import { useResults } from "../../ezk/useResults";
 import { resultsFor } from "../../ezk/points";
 import { PartDetails } from "./PartDetails";
-import { BuildingParcels } from "./BuildingParcels";
+import { BuildingParcelBadges, useBuildingParcels } from "./BuildingParcels";
 import { Fragment } from "react";
 import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
 import { SheetHandle, SheetSummary, useSheet } from "../../ui/Sheet";
@@ -52,6 +52,7 @@ export function BuildingPanel({ building: b, parts, partsError, onClose, onManag
       <Table.Td>{value ?? t("none")}</Table.Td>
     </Table.Tr>
   );
+  const underParcels = useBuildingParcels(b.koId, b.number);
   const { store, keys } = useCart();
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [openPart, setOpenPart] = useState<number | null>(parts?.length === 1 ? parts[0].number : null);
@@ -118,6 +119,7 @@ export function BuildingPanel({ building: b, parts, partsError, onClose, onManag
               </Stack>
             ) : null)}
             {row("utilities", util.length ? <Group gap={4}>{util.map((k) => <Badge key={k} size="sm" variant="light">{t(k)}</Badge>)}</Group> : null)}
+            {underParcels && underParcels.length > 0 && row("buildingParcels", <BuildingParcelBadges parcels={underParcels} koId={b.koId} onOpen={onParcel} />)}
           </Table.Tbody>
         </Table>
 
@@ -148,7 +150,6 @@ export function BuildingPanel({ building: b, parts, partsError, onClose, onManag
           </div>
         )}
         {parts && parts.length > 0 && <ValueSource state={values} />}
-        <BuildingParcels koId={b.koId} number={b.number} onOpen={onParcel} />
         <Text size="xs" c="dimmed" tt="uppercase" fw={700} mt="md" mb={4}>{t("txTitle")}</Text>
         <TxList state={tx} items={buildingTx(tx.status === "ready" ? tx.tx : null, b.number)} />
       </ScrollArea.Autosize>

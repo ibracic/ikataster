@@ -32,15 +32,13 @@ describe("building flow", () => {
     expect(screen.queryByTestId("parcel-panel")).not.toBeInTheDocument();
   });
 
-  it("lists the parcels under a building, adds one for an LR extract and opens it", async () => {
+  it("lists the parcels under a building like 'Stavbe na parceli' and opens one", async () => {
     renderAt("/?ko=657&st=130");
     const panel = await screen.findByTestId("building-panel");
     const list = await within(panel).findByTestId("building-parcels");
-    expect(within(panel).getByText(/Parcele pod stavbo \(2\)/)).toBeInTheDocument();
-    const row = within(list).getByText("1234").closest("[data-testid=building-parcel]") as HTMLElement;
-    fireEvent.click(within(row).getByRole("button", { name: /Dodaj parcelo 1234 za izpis ZK/ }));
-    await cartCount("1", 5000);
-    fireEvent.click(within(list).getByRole("button", { name: "Odpri parcelo 1233/2" }));
+    expect(within(panel).getByText("Parcele pod stavbo")).toBeInTheDocument();
+    expect(within(list).getAllByRole("button").map((b) => b.textContent)).toEqual(["Parcela 1233/2", "Parcela 1234"]);
+    fireEvent.click(within(list).getByRole("button", { name: "Parcela 1233/2" }));
     expect(within(await screen.findByTestId("parcel-panel")).getByRole("heading", { name: "1233/2" })).toBeInTheDocument();
   });
 
