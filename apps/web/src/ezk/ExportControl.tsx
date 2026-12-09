@@ -7,7 +7,7 @@ import {useGurs} from "../gurs/instance";
 import {exportFileName} from "../export";
 const exportFileNameSync=(r:ResultRecord[])=>exportFileName(r,new Date().toISOString().slice(0,10));
 import type {ResultRecord} from "./results";
-function browserDownload(fileName: string, bytes: Uint8Array, mime: string) {
+export function browserDownload(fileName: string, bytes: Uint8Array, mime: string) {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime }));
   const a = document.createElement("a");
   a.href = url; a.download = fileName; a.rel = "noopener";

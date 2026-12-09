@@ -1,3 +1,6 @@
+import { watchStore } from "../watch/instance";
+import { WatchSection } from "../watch/WatchSection";
+import { IconEye } from "@tabler/icons-react";
 import { SETTINGS } from "./inventory";
 import { storageInventory } from "./inventory";
 import { valuesInstance } from "../values";
@@ -52,7 +55,7 @@ export function DataModal({ opened, onClose, download = browserDownload, onResto
   const nf = new Intl.NumberFormat(lang === "sl" ? "sl-SI" : "en-GB", { maximumFractionDigits: 1 });
   const mb = (b: number | null) => (b == null ? "?" : `${nf.format(b / 1024 / 1024)} MB`);
   const offline = useOffline();
-  const inventory = storageInventory({ cart, results, gurs: offline, queue: queueStore, values: valuesInstance(), transactions: txInstance() });
+  const inventory = storageInventory({ cart, results, watch: watchStore, gurs: offline, queue: queueStore, values: valuesInstance(), transactions: txInstance() });
   const dbs = inventory.backupDbs;
 
   const refresh = () => void storageInfo().then(setInfo);
@@ -174,6 +177,7 @@ export function DataModal({ opened, onClose, download = browserDownload, onResto
 
         {section(<IconFileTypePdf size={18} />, t("pdfImportTitle"), t("resultsHelp"), <PdfImport />)}
 
+        {section(<IconEye size={18} />, t("watchTitle"), t("watchHelp"), <WatchSection />)}
         {section(<IconCloudOff size={18} />, t("pinTitle"), t("pinHelpShort"), <PinsSection hideTitle onMessage={(color, text) => setMsg({ color, text })} />)}
 
         <Accordion variant="contained" radius="md" chevronPosition="right">

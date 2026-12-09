@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { GursDataActions } from "../../watch/GursDataActions";
 import { PanelWideToggle } from "../../ui/PanelWide";
 import type { Feature, FeatureCollection } from "geojson";
 import { Alert, Button, CloseButton, Group, Loader, Paper, SegmentedControl, Text } from "@mantine/core";
@@ -74,6 +75,8 @@ export function AreaPanel({ client, ring, kos, onRedraw, onClose, onHighlight }:
             </Text>
           )}
       </div>
+      {items.length > 0 && <div style={{ marginTop: 8 }}><GursDataActions title={`${t("areaTitle")} · ${items.length} ${t(kind === "parcel" ? "areaParcels" : "areaBuildings")}`} kos={new Map(kos.map((k) => [k.id, k.name]))}
+        source={{ type: "targets", targets: items.map((i) => i.kind === "building" ? { kind: "building" as const, koId: i.koId, number: Number(i.number) } : { kind: "parcel" as const, koId: i.koId, number: i.number }) }} /></div>}
       <Group justify="space-between" mt="sm">
         <Button size="xs" variant="subtle" onClick={onRedraw}>{t("redraw")}</Button>
         {added !== null && fresh === 0

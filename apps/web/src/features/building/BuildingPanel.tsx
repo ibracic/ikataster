@@ -1,5 +1,6 @@
 import {ExportControl} from "../../ezk/ExportControl";
 import {useGurs} from "../../gurs/instance";
+import { GursDataActions } from "../../watch/GursDataActions";
 import { CachedBadge } from "../../sw/CachedBadge";
 import { PanelWideToggle } from "../../ui/PanelWide";
 import { ShareButton } from "../../ui/ShareButton";
@@ -122,6 +123,7 @@ export function BuildingPanel({ building: b, parts, partsError, onClose, onManag
             {underParcels && underParcels.length > 0 && row("buildingParcels", <BuildingParcelBadges parcels={underParcels} koId={b.koId} onOpen={onParcel} />)}
           </Table.Tbody>
         </Table>
+        <div style={{ marginTop: 8 }}><GursDataActions title={`${b.koId} ${b.koName} · ${t("building")} ${b.number}`} source={{ type: "targets", targets: [{ kind: "building", koId: b.koId, number: b.number }] }} kos={new Map([[b.koId, b.koName]])} /></div>
 
         {resultsFor(records,"building",b.koId,b.number).length>0 && <ExportControl targets={resultsFor(records,"building",b.koId,b.number)} label={t("buildingExport")} title={`${b.koId} ${b.koName} · ${t("building")} ${b.number}`} additional={async()=>{const parcels=new Set((await gurs.buildingParcels(b.koId,b.number)).map(p=>`parcel:${p.koId}:${p.number}`));return records.filter(r=>parcels.has(r.key))}}/>}
         <PropertyResults kind="building" ko={b.koId} n={b.number} excludeParts defaultOpen />

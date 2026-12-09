@@ -18,21 +18,22 @@ import { createCartStore } from '../cart/store';
 import { createResultsStore } from '../ezk/results';
 import { createQueueStore } from '../queue/store';
 import { createGursStore } from '../local/db';
+import { createWatchStore } from '../watch/store';
 import { exportBackup, readBackup, restoreBackup } from './backup';
 
 it('backs up durable stores and clears only derived data through the pin-aware adapter', async () => {
   const tag = `inventory-${Date.now()}`;
   const cart = createCartStore(`${tag}-cart`), results = createResultsStore(`${tag}-results`);
-  const queue = createQueueStore(`${tag}-queue`), gurs = createGursStore(`${tag}-gurs`);
+  const queue = createQueueStore(`${tag}-queue`), watch = createWatchStore(`${tag}-watch`), gurs = createGursStore(`${tag}-gurs`);
   const values = { count: async () => 1, clear: vi.fn(async () => {}) };
   const transactions = { count: async () => 1, clear: vi.fn(async () => {}) };
   try {
     await cart.add([{kind:'parcel',koId:999,koName:'TEST',number:'1',eid:'test',geometry:null}]);
     await queue.db.table('kv').put({ k: 'quota', v: 'keep' });
     await gurs.db.table('pins').put({koId:999,pinnedAt:Date.now()});
-    const inv = storageInventory({cart,results,queue,gurs,values,transactions});
+    const inv = storageInventory({cart,results,watch,queue,gurs,values,transactions});
     const backup = readBackup((await exportBackup(inv.backupDbs, null)).zip);
-    expect(Object.keys(backup.dbs).sort()).toEqual(['cart','gurs','queue','results']);
+    expect(Object.keys(backup.dbs).sort()).toEqual(['cart','gurs','queue','results', 'watch']);
     await inv.clearDerived();
     expect(await cart.count()).toBe(1);
     expect(await gurs.db.table('pins').count()).toBe(1);

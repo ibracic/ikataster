@@ -51,8 +51,10 @@ export const BASEMAP_KEY = SETTINGS.basemap;
 /** Show downloaded land-registry extracts on the map. */
 export const EZK_LAYER_KEY = SETTINGS.ezkLayer;
 
+import { useWatchAutoCheck } from "../watch/useAutoCheck";
 export function MapPage() {
   const { t, lang, setLang } = useI18n();
+  const watchChanges = useWatchAutoCheck();
   const mobile = useMediaQuery("(max-width: 640px)");
   const { setColorScheme } = useMantineColorScheme();
   const scheme = useComputedColorScheme("light");
@@ -283,9 +285,9 @@ export function MapPage() {
             </Stack>
           </Popover.Dropdown>
         </Popover>
-        {mobile ? <MoreActions actions={[
+        {mobile ? <MoreActions badge={watchChanges} actions={[
           { label: t("help"), icon: <IconHelp size={18} />, onClick: () => setHelpOpen(true) },
-          { label: t("data"), icon: <IconDatabase size={18} />, onClick: () => setDataOpen(true) },
+          { label: watchChanges ? `${t("data")} · ${t("watchChanges")}: ${watchChanges}` : t("data"), icon: <IconDatabase size={18} />, onClick: () => setDataOpen(true) },
           { label: draw ? t("cancelDrawing") : t("drawArea"), icon: <IconPolygon size={18} />, active: !!draw, onClick: () => draw ? setDraw(null) : startDraw() },
           { label: t("theme"), icon: scheme === "dark" ? <IconSun size={18} /> : <IconMoon size={18} />, onClick: () => setColorScheme(scheme === "dark" ? "light" : "dark") },
           { label: `${t("language")} · ${lang === "sl" ? "English" : "Slovenščina"}`, icon: <IconLanguage size={18} />, onClick: () => setLang(lang === "sl" ? "en" : "sl") },
@@ -297,8 +299,9 @@ export function MapPage() {
           </ActionIcon>
         </Tooltip>
         <Tooltip label={t("data")} position="left">
-          <ActionIcon size="lg" variant="default" radius="md" aria-label={t("data")} onClick={() => setDataOpen(true)}>
+          <ActionIcon size="lg" variant="default" radius="md" aria-label={t("data")} onClick={() => setDataOpen(true)} style={{ position: "relative", overflow: "visible" }}>
             <IconDatabase size={18} />
+            {watchChanges > 0 && <Badge size="xs" circle color="orange" data-testid="watch-count" style={{ position: "absolute", top: -6, right: -6, pointerEvents: "none" }}>{watchChanges}</Badge>}
           </ActionIcon>
         </Tooltip>
         <Tooltip label={t("theme")} position="left">

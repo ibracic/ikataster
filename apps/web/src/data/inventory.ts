@@ -5,6 +5,7 @@ export const DATABASES = {
   cart: { name: 'ikataster', category: 'user', backup: true, legacy: 'parcela' },
   results: { name: 'ikataster-results', category: 'user', backup: true, legacy: 'parcela-results' },
   queue: { name: 'ikataster-queue', category: 'user', backup: true, legacy: 'parcela-queue' },
+  watch: { name: 'ikataster-watch', category: 'user', backup: true },
   gurs: { name: 'ikataster-gurs', category: 'mixed', backup: true },
   values: { name: 'ikataster-values', category: 'cache', backup: false },
   transactions: { name: 'ikataster-tx', category: 'cache', backup: false },

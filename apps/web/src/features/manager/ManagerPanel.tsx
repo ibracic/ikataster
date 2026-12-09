@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { GursDataActions } from "../../watch/GursDataActions";
 import { PanelWideToggle } from "../../ui/PanelWide";
 import { ShareButton } from "../../ui/ShareButton";
 import { Alert, Button, CloseButton, Group, Loader, Paper, Progress, ScrollArea, Select, Stack, Text, Title, UnstyledButton } from "@mantine/core";
@@ -171,7 +172,8 @@ export function ManagerPanel({ client, managerId, kos, koFilter, onKoFilter, onC
           {added != null && (
             <Alert color="teal" variant="light" p="xs" mt="xs" icon={<IconCheck size={14} />}>{t("areaAdded")}: {added}</Alert>
           )}
-          <Group justify="flex-end" mt="sm" gap={6}>
+          <div style={{ marginTop: 8 }}><GursDataActions title={`${data.manager.name}${koFilter ? ` · ${koFilter} ${name(koFilter)}` : ""}`} source={{ type: "manager", managerId, koId: koFilter }} kos={koName} /></div>
+          <Group justify="flex-end" mt={6} gap={6}>
             <Button size="xs" variant="light" leftSection={<IconFilePlus size={14} />} disabled={!freshBuildings} onClick={() => void add(buildingItems)}>
               {t("managerAddBuildings")} ({freshBuildings})
             </Button>
