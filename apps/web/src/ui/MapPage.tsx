@@ -52,6 +52,7 @@ export const BASEMAP_KEY = SETTINGS.basemap;
 export const EZK_LAYER_KEY = SETTINGS.ezkLayer;
 
 import { useWatchAutoCheck } from "../watch/useAutoCheck";
+import { useAgentTools } from "../agent/useAgentTools";
 export function MapPage() {
   const { t, lang, setLang } = useI18n();
   const watchChanges = useWatchAutoCheck();
@@ -96,6 +97,7 @@ export function MapPage() {
   const { openProperty, sel, bld, draw, setDraw, startDraw, mode, setMode, manager, managerGeom, managerPts,
     fitKey, initialKo, initialParcel, initialBuilding, openManager, onManagerHighlight,
     showBuilding, backToManager, doSearch, onAddress, onMapClick, close } = useSelection(gurs, zoom, overlays.buildings);
+  useAgentTools(gurs, cart.store, (kind, ko, n) => void openProperty(kind, ko, n));
   const [areaFc, setAreaFc] = useState<FeatureCollection | null>(null);
 
   // "Found in another tab" hint: when a search finds nothing, look for the same text as another kind.
